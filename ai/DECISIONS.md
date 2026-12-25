@@ -9,3 +9,4 @@
 | 2026-12-25 | Plain SQL with `postgres.js`, tables in their own `relay` schema | Every query is visible and explainable; the schema is not exposed by Supabase's public API | An ORM; tables in `public` with row security | Claude |
 | 2026-12-25 | Tests run against a local Postgres 17 | Tests must not touch the live database | A test schema on Supabase | Claude |
 | 2026-12-25 | Conventional Commits, one change per commit; reworded the unpushed commits, keeping order and dates | Asked for industry-standard history | Force-pushing to reword the three already on GitHub | Mayank set the rule, Claude chose what to reword |
+| 2026-12-25 | Deploy an export of the latest commit, with no git metadata | Vercel Hobby blocked the deploy because it cannot match the commit author to the new account | Connecting GitHub in Vercel account settings (the lasting fix, needs Mayank) | Claude, while Mayank was away |
