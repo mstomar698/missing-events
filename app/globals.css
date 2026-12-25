@@ -53,3 +53,5 @@ summary { cursor: pointer; padding: 0.25rem 0; }
 .headline { font-size: 2rem; font-weight: 600; line-height: 1.2; margin: 0.5rem 0; }
 .figures { display: flex; gap: 2rem; flex-wrap: wrap; padding: 0; list-style: none; }
 .figures strong { display: block; font-size: 1.5rem; }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.field { display: flex; flex-direction: column; gap: 0.2rem; }

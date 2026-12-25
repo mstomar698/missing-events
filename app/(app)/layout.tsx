@@ -9,6 +9,7 @@ const PAGES = [
   ["/apps", "Apps"],
   ["/sources", "Sources"],
   ["/settings", "Alerts"],
+  ["/try", "Try it"],
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
