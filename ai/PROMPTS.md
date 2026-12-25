@@ -16,3 +16,12 @@
 
 > Hey, we are starting with a new project in this chat, please check if you have github access and vercel access. so we can use it properly. use my personal "mstomar698" with repo "missing-events" for this project. I already added project info and summary of what we are building in BRIEF.md and created a CLAUDE.md for you to follow. we will record the transcript and prompts as they come in and as we discuss in the designated folder.
 > Start exploring the idea, come up with the plan, check it across the web, use an seaprate agent to check if it contradicst to any fact in the brief and plan ideology.
+
+### 2. 2026-12-25, after the direction check-in
+
+> attached supabase as plugin as well, also added pooler in .env, also signed in the vercel cli use that to deploy when you need. .env also have db password and i have used pooler instaed of db url so u can use that. as for the plan it looks fine for starting. we will revist this once we ahve basics done and first prototyep ready. please start.
+
+### 3. 2026-12-25, sent while the first code was being written
+
+> keep in mind as i mentioned in CLADUE.md that we commit stuff in order not all at once, liek when we finalise the decision for skeleton u should have commited then, also create .env.example as well so we can track when we added which vars.
+> keep that in memory as well so this doens't get missed and we get only one final commit
