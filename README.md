@@ -77,5 +77,8 @@ Results from the deployed app, including a failed run, are in
 - Payloads of delivered events are removed after 14 days, and those events can
   no longer be sent again.
 - One demo login. No rate limit on ingest.
+- Apps and sources cannot be deleted from the interface, and sources cannot be
+  renamed.
+- Alerts have not been tried against a real Slack or Discord channel.
 - Supabase's free plan pauses a project after a quiet week.
 - The interface is a plain first version.

@@ -51,6 +51,10 @@ signed in, sent 100 events from **Try it**, sent a repeat and a tampered
 request, broke an app, opened its outage report and saw it recover. No sideways
 scrolling at 390 px wide on six screens.
 
+Also by headless browser on the live site: an app pointing at a private network
+address was refused; added, paused and resumed an app; added a source (refused
+without a secret); sent an outage's 9 deliveries again.
+
 ## Not yet checked
 
 - Brief test 4, using the product with no instructions on a laptop and a phone,
