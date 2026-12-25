@@ -39,3 +39,12 @@
 ### 6. 2026-12-26, after the look-and-feel check-in
 
 > yes please and do that automatically going forward. yes use ledger just keep design intact in the same as stripe ui clean and precise.
+
+### 7. 2026-12-26, after the redesign was live
+
+Quoting the two lines of the agent's report it replies to, then the request.
+
+> • ARCHITECTURE.md: I can draft this from the code next.
+> • PRODUCT.md: I need your answers to a few questions first.
+>
+> lets do this from your perspective first, then use a fable  agent to do arc review and possible optimization or a better solution for the same problem and start with that next, i recheck after that.
