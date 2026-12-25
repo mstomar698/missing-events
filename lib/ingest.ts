@@ -1,0 +1,130 @@
+import type { Sql } from "./db.ts";
+import { newId } from "./id.ts";
+import { describe } from "./subject.ts";
+import { type Headers, type SourceKind, verify } from "./verify.ts";
+
+export const MAX_BODY_BYTES = 4_000_000;
+const MAX_HELD_PER_SOURCE = 200;
+
+export type Ingested =
+  | { status: 200; outcome: "accepted" | "repeat"; eventId: string }
+  | { status: 401; outcome: "held"; eventId: string; reason: string }
+  | { status: 404; outcome: "unknown_source" }
+  | { status: 413; outcome: "too_large" };
+
+type Source = { id: string; name: string; kind: SourceKind; secret: string | null; id_header: string | null };
+
+/**
+ * Stores a request. It returns 200 only after the event and one delivery per
+ * app are committed, so anything acknowledged is on disk.
+ */
+export async function ingest(sql: Sql, sourceId: string, headers: Headers, body: Buffer): Promise<Ingested> {
+  if (body.length > MAX_BODY_BYTES) return { status: 413, outcome: "too_large" };
+
+  const [source] = await sql<Source[]>`
+    select id, name, kind, secret, id_header from relay.sources where id = ${sourceId}`;
+  if (!source) return { status: 404, outcome: "unknown_source" };
+
+  const verdict = verify(source.kind, source.secret, headers, body);
+  if (!verdict.ok) return hold(sql, source, headers, body, verdict.reason);
+
+  const d = describe(source.kind, headers, body, source.id_header);
+  const result = await sql.begin(async (tx) => {
+    const [event] = await tx<{ id: string; repeated: boolean }[]>`
+      insert into relay.events
+        (id, source_id, provider_event_id, type, headers, body, status,
+         customer, reference, amount_minor, currency)
+      values (${newId("evt")}, ${source.id}, ${d.providerEventId}, ${d.type}, ${tx.json(headers)}, ${body},
+              'accepted', ${d.customer}, ${d.reference}, ${d.amountMinor}, ${d.currency})
+      on conflict (source_id, provider_event_id)
+        where status = 'accepted' and provider_event_id is not null
+      do update set repeat_count = relay.events.repeat_count + 1
+      returning id, (xmax <> 0) as repeated`;
+    if (!event.repeated) await queue(tx, event.id, source.id);
+    return event;
+  });
+
+  // Outside the transaction so a burst does not queue on this one row.
+  await sql`update relay.sources set last_received_at = now() where id = ${source.id}`;
+  await sql`
+    update relay.alerts set resolved_at = now()
+     where kind = 'source_quiet' and target_id = ${source.id} and resolved_at is null`;
+
+  return { status: 200, outcome: result.repeated ? "repeat" : "accepted", eventId: result.id };
+}
+
+/** One delivery for every app this source feeds. */
+async function queue(tx: Sql | import("postgres").TransactionSql<{ int8: number }>, eventId: string, sourceId: string) {
+  await tx`
+    insert into relay.deliveries (event_id, app_id, outage_id)
+    select ${eventId}, r.app_id, o.id
+      from relay.routes r
+      left join relay.outages o on o.app_id = r.app_id and o.ended_at is null
+     where r.source_id = ${sourceId}
+    on conflict (event_id, app_id) do nothing`;
+}
+
+/** Keeps a request that failed its signature check instead of discarding it. */
+async function hold(sql: Sql, source: Source, headers: Headers, body: Buffer, reason: string): Promise<Ingested> {
+  const id = newId("evt");
+  const d = describe(source.kind, headers, body, source.id_header);
+  await sql.begin(async (tx) => {
+    await tx`
+      insert into relay.events
+        (id, source_id, provider_event_id, type, headers, body, status, held_reason,
+         customer, reference, amount_minor, currency)
+      values (${id}, ${source.id}, ${d.providerEventId}, ${d.type}, ${tx.json(headers)}, ${body},
+              'held', ${reason}, ${d.customer}, ${d.reference}, ${d.amountMinor}, ${d.currency})`;
+    // Anyone can post to a URL, so the pile of unverified requests is capped.
+    await tx`
+      delete from relay.events where id in (
+        select id from relay.events where source_id = ${source.id} and status = 'held'
+         order by received_at desc offset ${MAX_HELD_PER_SOURCE})`;
+    await tx`
+      insert into relay.alerts (kind, target_id, message)
+      values ('bad_signature', ${source.id},
+              ${`${source.name} is sending requests that fail the signature check. ${reason} They are set aside, not delivered.`})
+      on conflict (kind, target_id) where resolved_at is null do nothing`;
+  });
+  return { status: 401, outcome: "held", eventId: id, reason };
+}
+
+/**
+ * Re-checks set-aside requests, for example after a wrong secret was fixed, and
+ * delivers the ones that now pass.
+ */
+export async function releaseHeld(sql: Sql, sourceId: string): Promise<{ released: number; stillHeld: number }> {
+  const [source] = await sql<Source[]>`
+    select id, name, kind, secret, id_header from relay.sources where id = ${sourceId}`;
+  if (!source) return { released: 0, stillHeld: 0 };
+
+  const held = await sql<{ id: string; headers: Headers; body: Buffer; provider_event_id: string | null }[]>`
+    select id, headers, body, provider_event_id from relay.events
+     where source_id = ${sourceId} and status = 'held' order by received_at`;
+  let released = 0;
+  let stillHeld = 0;
+  for (const event of held) {
+    if (!verify(source.kind, source.secret, event.headers, event.body, null).ok) {
+      stillHeld++;
+      continue;
+    }
+    await sql.begin(async (tx) => {
+      const [twin] = await tx`
+        select 1 from relay.events where source_id = ${sourceId} and status = 'accepted'
+           and provider_event_id = ${event.provider_event_id}`;
+      if (twin) {
+        await tx`delete from relay.events where id = ${event.id}`;
+        return;
+      }
+      await tx`update relay.events set status = 'accepted', held_reason = null where id = ${event.id}`;
+      await queue(tx, event.id, sourceId);
+      released++;
+    });
+  }
+  if (stillHeld === 0) {
+    await sql`
+      update relay.alerts set resolved_at = now()
+       where kind = 'bad_signature' and target_id = ${sourceId} and resolved_at is null`;
+  }
+  return { released, stillHeld };
+}

@@ -1,0 +1,111 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Sql } from "../lib/db.ts";
+import { ingest, releaseHeld } from "../lib/ingest.ts";
+import { verify } from "../lib/verify.ts";
+import { addSource, freshDatabase, stripeRequest } from "./setup.ts";
+
+let sql: Sql;
+beforeAll(async () => {
+  sql = await freshDatabase();
+});
+afterAll(async () => {
+  await sql.end();
+});
+
+async function withApp(sourceId: string, state = "up") {
+  const id = `app_${sourceId}`;
+  await sql`insert into relay.apps (id, name, url, signing_secret, state)
+            values (${id}, 'orders', 'https://orders.example.com/hook', 'whsec_x', ${state})`;
+  await sql`insert into relay.routes (source_id, app_id) values (${sourceId}, ${id})`;
+  return id;
+}
+
+const count = async (sourceId: string, status: string) =>
+  (await sql`select count(*)::int as n from relay.events where source_id = ${sourceId} and status = ${status}`)[0].n;
+
+describe("ingest", () => {
+  it("has the event and its delivery committed by the time it answers 200", async () => {
+    const source = await addSource(sql);
+    await withApp(source);
+    const { headers, body } = stripeRequest("evt_1");
+
+    const result = await ingest(sql, source, headers, body);
+
+    expect(result).toMatchObject({ status: 200, outcome: "accepted" });
+    const [stored] = await sql`
+      select e.body, e.customer, e.amount_minor, d.status
+        from relay.events e join relay.deliveries d on d.event_id = e.id where e.source_id = ${source}`;
+    expect(stored.body.equals(body)).toBe(true);
+    expect(stored).toMatchObject({ customer: "asha@example.com", amount_minor: 4200, status: "pending" });
+  });
+
+  it("records a repeat of the same provider event without a second delivery", async () => {
+    const source = await addSource(sql);
+    const app = await withApp(source);
+    const { headers, body } = stripeRequest("evt_repeat");
+
+    const results = await Promise.all([1, 2, 3].map(() => ingest(sql, source, headers, body)));
+
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
+    expect(await count(source, "accepted")).toBe(1);
+    const [{ n }] = await sql`select count(*)::int as n from relay.deliveries where app_id = ${app}`;
+    expect(n).toBe(1);
+  });
+
+  it("records every one of 100 events sent at once", async () => {
+    const source = await addSource(sql);
+    await withApp(source);
+
+    const results = await Promise.all(
+      Array.from({ length: 100 }, (_, i) => {
+        const r = stripeRequest(`evt_burst_${i}`);
+        return ingest(sql, source, r.headers, r.body);
+      }),
+    );
+
+    expect(results.filter((r) => r.status === 200)).toHaveLength(100);
+    expect(await count(source, "accepted")).toBe(100);
+  });
+
+  it("sets a badly signed request aside, and a forged one cannot shadow the real event", async () => {
+    const source = await addSource(sql);
+    await withApp(source);
+    const forged = stripeRequest("evt_target", "not-the-secret");
+    const real = stripeRequest("evt_target");
+
+    expect(await ingest(sql, source, forged.headers, forged.body)).toMatchObject({ status: 401, outcome: "held" });
+    expect(await ingest(sql, source, real.headers, real.body)).toMatchObject({ status: 200, outcome: "accepted" });
+    expect(await count(source, "held")).toBe(1);
+  });
+
+  it("delivers set-aside requests once a wrong secret is corrected", async () => {
+    const source = await addSource(sql, "stripe", "whsec_typo");
+    const app = await withApp(source);
+    const { headers, body } = stripeRequest("evt_fix", "whsec_right", new Date(Date.now() - 3_600_000));
+    await ingest(sql, source, headers, body);
+
+    await sql`update relay.sources set secret = 'whsec_right' where id = ${source}`;
+
+    expect(await releaseHeld(sql, source)).toEqual({ released: 1, stillHeld: 0 });
+    const [{ n }] = await sql`select count(*)::int as n from relay.deliveries where app_id = ${app}`;
+    expect(n).toBe(1);
+  });
+
+  it("refuses an unknown source", async () => {
+    const { headers, body } = stripeRequest("evt_x");
+    expect((await ingest(sql, "src_nope", headers, body)).status).toBe(404);
+  });
+});
+
+describe("signatures", () => {
+  it("rejects a Stripe signature older than five minutes", () => {
+    const { headers, body } = stripeRequest("evt_old", "whsec_test", new Date(Date.now() - 6 * 60_000));
+    expect(verify("stripe", "whsec_test", headers, body).ok).toBe(false);
+  });
+
+  it("rejects a body changed after signing", () => {
+    const { headers, body } = stripeRequest("evt_tamper");
+    const changed = Buffer.from(body.toString().replace("4200", "1"));
+    expect(verify("stripe", "whsec_test", headers, changed).ok).toBe(false);
+  });
+});
