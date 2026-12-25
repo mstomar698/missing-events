@@ -28,6 +28,7 @@
   .ledger table, .ledger tbody, .ledger tr, .ledger caption { display: block; }
   .ledger tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.75rem; border-bottom: 1px solid var(--rule); padding: 0.5rem 0; }
   .ledger td { display: block; border: 0; padding: 0; }
+  .ledger td.num { border: 0; }
   .ledger td.what { flex: 1 1 100%; order: -1; }
   .ledger td.col { border: 0; }
   .ledger td.col::before { content: attr(data-app) " "; font-style: italic; font-family: var(--serif), serif; }
