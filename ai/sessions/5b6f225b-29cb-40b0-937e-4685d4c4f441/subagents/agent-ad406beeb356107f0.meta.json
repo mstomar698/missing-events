@@ -1,0 +1,1 @@
+{"agentType":"general-purpose","isBuiltIn":true,"launchedWithDefaults":true,"description":"Adversarially check plan against brief","toolUseId":"toolu_01KRkNH1eocLJE5pRS2bSbPY","spawnDepth":1,"requestShape":"background","requestNonInteractive":true,"model":"claude-sonnet-5-6","modelNotNamed":true,"pickedEffortModel":"claude-sonnet-5-6","finished":true}
