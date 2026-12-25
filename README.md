@@ -81,4 +81,3 @@ Results from the deployed app, including a failed run, are in
   renamed.
 - Alerts have not been tried against a real Slack or Discord channel.
 - Supabase's free plan pauses a project after a quiet week.
-- The interface is a plain first version.

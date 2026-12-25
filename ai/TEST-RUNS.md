@@ -55,6 +55,13 @@ Also by headless browser on the live site: an app pointing at a private network
 address was refused; added, paused and resumed an app; added a source (refused
 without a secret); sent an outage's 9 deliveries again.
 
+## After the redesign (2026-12-26)
+
+The same headless walkthrough was run again on the new screens and passed: sign
+in, 100 events from **Try it**, a repeat, a tampered request, an outage and its
+recovery, add, pause and resume an app, add a source, send an outage again. No
+sideways scrolling at 390 px on any screen.
+
 ## Not yet checked
 
 - Brief test 4, using the product with no instructions on a laptop and a phone,

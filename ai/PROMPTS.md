@@ -7,6 +7,8 @@
 - `BRIEF.md` is the assignment as received.
 - Raw sessions are in `ai/sessions`, written by `ai/save_sessions.py`, which
   replaces keys and personal data with `[redacted:...]`.
+- A Stop hook in `.claude/settings.local.json` (not committed) runs
+  `ai/sync_sessions.sh`, which exports the sessions, commits and pushes them.
 - Tool: Claude Code. Separate agents fetch documentation pages and review the
   plan against the brief.
 
