@@ -78,6 +78,24 @@ describe("ingest", () => {
     expect(await count(source, "held")).toBe(1);
   });
 
+  it("raises an alert for a wrong secret at once, but not for one stray forgery", async () => {
+    const alerts = async (source: string) =>
+      (await sql`select 1 from relay.alerts where kind = 'bad_signature' and target_id = ${source}`).length;
+
+    const wrongSecret = await addSource(sql);
+    const bad = stripeRequest("evt_a", "not-the-secret");
+    await ingest(sql, wrongSecret, bad.headers, bad.body);
+    expect(await alerts(wrongSecret)).toBe(1);
+
+    const healthy = await addSource(sql);
+    const good = stripeRequest("evt_b");
+    await ingest(sql, healthy, good.headers, good.body);
+    await ingest(sql, healthy, bad.headers, bad.body);
+    expect(await alerts(healthy)).toBe(0);
+    for (let i = 0; i < 4; i++) await ingest(sql, healthy, bad.headers, bad.body);
+    expect(await alerts(healthy)).toBe(1);
+  });
+
   it("delivers set-aside requests once a wrong secret is corrected", async () => {
     const source = await addSource(sql, "stripe", "whsec_typo");
     const app = await withApp(source);

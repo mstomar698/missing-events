@@ -5,6 +5,8 @@ import { type Headers, type SourceKind, verify } from "./verify.ts";
 
 export const MAX_BODY_BYTES = 4_000_000;
 const MAX_HELD_PER_SOURCE = 200;
+/** This many failures in an hour are worth a message even if good requests still arrive. */
+const HELD_WORTH_AN_ALERT = 5;
 
 export type Ingested =
   | { status: 200; outcome: "accepted" | "repeat"; eventId: string }
@@ -91,10 +93,16 @@ async function hold(sql: Sql, source: Source, headers: Headers, body: Buffer, re
       delete from relay.events where id in (
         select id from relay.events where source_id = ${source.id} and status = 'held'
          order by received_at desc offset ${MAX_HELD_PER_SOURCE})`;
+    // Anyone can post junk at an address. She hears about it when nothing from
+    // this source is getting through (a wrong secret) or the failures pile up.
     await tx`
       insert into relay.alerts (kind, target_id, message)
-      values ('bad_signature', ${source.id},
-              ${`${source.name} is sending requests that fail the signature check. ${reason} They are set aside, not delivered.`})
+      select 'bad_signature', ${source.id},
+             ${`${source.name} is sending requests that fail the signature check. ${reason} They are set aside, not delivered.`}
+       where not exists (select 1 from relay.events where source_id = ${source.id} and status = 'accepted'
+                            and received_at > now() - interval '1 hour')
+          or (select count(*) from relay.events where source_id = ${source.id} and status = 'held'
+                 and received_at > now() - interval '1 hour') >= ${HELD_WORTH_AN_ALERT}
       on conflict (kind, target_id) where resolved_at is null do nothing`;
   });
   return { status: 401, outcome: "held", eventId: id, reason };
