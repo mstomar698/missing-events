@@ -64,12 +64,15 @@ export async function ingest(sql: Sql, sourceId: string, headers: Headers, body:
 /** One delivery for every app this source feeds. */
 async function queue(tx: Sql | import("postgres").TransactionSql<{ int8: number }>, eventId: string, sourceId: string) {
   await tx`
-    insert into relay.deliveries (event_id, app_id, outage_id)
-    select ${eventId}, r.app_id, o.id
-      from relay.routes r
-      left join relay.outages o on o.app_id = r.app_id and o.ended_at is null
-     where r.source_id = ${sourceId}
-    on conflict (event_id, app_id) do nothing`;
+    with queued as (
+      insert into relay.deliveries (event_id, app_id)
+      select ${eventId}, app_id from relay.routes where source_id = ${sourceId}
+      on conflict (event_id, app_id) do nothing
+      returning id, app_id
+    )
+    -- An event arriving during an outage belongs to that outage.
+    insert into relay.outage_deliveries (outage_id, delivery_id)
+    select o.id, q.id from queued q join relay.outages o on o.app_id = q.app_id and o.ended_at is null`;
 }
 
 /** Keeps a request that failed its signature check instead of discarding it. */

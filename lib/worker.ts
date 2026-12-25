@@ -7,6 +7,8 @@ import type { Headers } from "./verify.ts";
 /** Failures across this many different events mean the app, not the event, is at fault. */
 const DOWN_AFTER_EVENTS = 3;
 const MAX_PROBE_GAP_S = 60;
+/** A new failure this soon after recovery continues the previous outage. */
+const SAME_OUTAGE_S = 120;
 const LEASE_MARGIN_S = 20;
 
 type Tx = postgres.TransactionSql<{ int8: number }>;
@@ -195,12 +197,39 @@ async function markDownIfFailing(tx: Tx, appId: string, result: Result) {
   await tx`
     update relay.apps set state = 'down', state_since = now(), probe_count = 0, next_probe_at = now() + interval '5 seconds'
      where id = ${appId}`;
-  const [outage] = await tx<{ id: number }[]>`
-    insert into relay.outages (app_id, started_at, reason) values (${appId}, ${run.since ?? new Date()}, ${reason})
+
+  // An app that falls over again straight away is the same outage, and the same alert.
+  const [reopened] = await tx<{ id: number }[]>`
+    update relay.outages set ended_at = null
+     where id = (select id from relay.outages
+                  where app_id = ${appId} and ended_at > now() - make_interval(secs => ${SAME_OUTAGE_S})
+                  order by ended_at desc limit 1)
     returning id`;
+  if (reopened) {
+    await tx`
+      update relay.alerts set resolved_at = null
+       where id = (select id from relay.alerts
+                    where kind = 'app_down' and target_id = ${appId}
+                      and resolved_at > now() - make_interval(secs => ${SAME_OUTAGE_S})
+                    order by resolved_at desc limit 1)`;
+  }
+  const outageId =
+    reopened?.id ??
+    (
+      await tx<{ id: number }[]>`
+        insert into relay.outages (app_id, started_at, reason) values (${appId}, ${run.since ?? new Date()}, ${reason})
+        returning id`
+    )[0].id;
+  await include(tx, appId, outageId);
+  await tx`update relay.deliveries set tries = 0 where app_id = ${appId} and status in ('pending', 'sending')`;
+}
+
+/** Adds everything still waiting for the app to an outage. */
+async function include(tx: Tx, appId: string, outageId: number) {
   await tx`
-    update relay.deliveries set outage_id = ${outage.id}, tries = 0
-     where app_id = ${appId} and status in ('pending', 'sending')`;
+    insert into relay.outage_deliveries (outage_id, delivery_id)
+    select ${outageId}, id from relay.deliveries where app_id = ${appId} and status in ('pending', 'sending')
+    on conflict do nothing`;
 }
 
 /** Ends the outage and makes the backlog due, oldest first. */
@@ -209,12 +238,8 @@ async function markUp(tx: Tx, appId: string) {
     update relay.apps set state = 'up', state_since = now(), probe_count = 0, next_probe_at = null where id = ${appId}`;
   const [outage] = await tx<{ id: number }[]>`
     update relay.outages set ended_at = now() where app_id = ${appId} and ended_at is null returning id`;
-  if (outage) {
-    // Includes events that arrived while the outage was being detected.
-    await tx`
-      update relay.deliveries set outage_id = ${outage.id}
-       where app_id = ${appId} and status in ('pending', 'sending') and outage_id is null`;
-  }
+  // Includes events that arrived while the outage was being detected.
+  if (outage) await include(tx, appId, outage.id);
   await tx`
     update relay.deliveries d set next_attempt_at = e.received_at
       from relay.events e

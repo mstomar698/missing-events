@@ -164,7 +164,7 @@ describe("an app that is down", () => {
     expect(await stateOf(id)).toBe("up");
     expect((await deliveries(id)).every((d) => d.status === "delivered")).toBe(true);
     const [outage] = await sql`
-      select ended_at, (select count(*)::int from relay.deliveries where outage_id = o.id) as events
+      select ended_at, (select count(*)::int from relay.outage_deliveries where outage_id = o.id) as events
         from relay.outages o where app_id = ${id}`;
     expect(outage.ended_at).not.toBeNull();
     expect(outage.events).toBe(6);
@@ -190,6 +190,29 @@ describe("an app that is down", () => {
     const byEvent = new Map((await deliveries(id)).map((d) => [d.event_id, d.status]));
     expect(byEvent.get(poisoned)).toBe("pending");
     expect([...byEvent.values()].filter((s) => s === "delivered")).toHaveLength(2);
+  });
+});
+
+describe("an app that falls over again at once", () => {
+  it("stays one outage with one alert, holding both sets of events", async () => {
+    let healthy = false;
+    const { id } = await app(() => (healthy ? 200 : 503), { concurrency: 1 });
+    await sql`update relay.apps set alert_after_s = 0 where id = ${id}`;
+    for (const n of [1, 2, 3]) await post(`evt_${n}`);
+    await runWorker(sql, { alerts: true });
+
+    healthy = true;
+    await probeNow();
+    await runWorker(sql, { alerts: true });
+    healthy = false;
+    for (const n of [4, 5, 6]) await post(`evt_${n}`);
+    await runWorker(sql, { alerts: true });
+
+    const outages = await sql`
+      select ended_at, (select count(*)::int from relay.outage_deliveries where outage_id = o.id) as events
+        from relay.outages o where app_id = ${id}`;
+    expect(outages).toEqual([{ ended_at: null, events: 6 }]);
+    expect(await sql`select 1 from relay.alerts where kind = 'app_down'`).toHaveLength(1);
   });
 });
 
