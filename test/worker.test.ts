@@ -103,14 +103,44 @@ describe("one app cannot affect another", () => {
     expect((await deliveries(slow.id)).some((d) => d.status === "delivered")).toBe(false);
   });
 
-  it("never sends an app more than its limit at once, even with two workers", async () => {
+  it("never sends an app more than its limit at once", async () => {
     const { server } = await app(() => pause(50).then(() => 200), { concurrency: 2 });
     for (let n = 0; n < 12; n++) await post(`evt_${n}`);
 
-    await Promise.all([runWorker(sql), runWorker(sql)]);
+    await runWorker(sql);
 
     expect(server.seen).toHaveLength(12);
-    expect(server.peak).toBeLessThanOrEqual(2);
+    expect(server.peak).toBe(2);
+  });
+
+  it("holds the limit when several servers claim at the same moment", async () => {
+    const { id } = await app(undefined, { concurrency: 3 });
+    for (let n = 0; n < 12; n++) await post(`evt_${n}`);
+
+    const claimed = await Promise.all(Array.from({ length: 5 }, () => claim(sql, id)));
+
+    expect(claimed.flat().length).toBeGreaterThan(0);
+    expect(claimed.flat().length).toBeLessThanOrEqual(3);
+  });
+
+  it("picks up new events while an earlier send is still waiting", async () => {
+    let first = true;
+    const { server } = await app(() => {
+      const wait = first ? 1500 : 0;
+      first = false;
+      return pause(wait).then(() => 200);
+    });
+    await post("evt_slow");
+    const working = runWorker(sql);
+    while (server.seen.length < 1) await pause(10);
+
+    const started = Date.now();
+    await post("evt_later");
+    const joined = runWorker(sql);
+    while (server.seen.length < 2) await pause(10);
+
+    expect(Date.now() - started).toBeLessThan(1000);
+    await Promise.all([working, joined]);
   });
 });
 
@@ -194,8 +224,8 @@ describe("alerts", () => {
     await sql`update relay.apps set alert_after_s = 0 where id = ${id}`;
     for (const n of [1, 2, 3]) await post(`evt_${n}`);
 
-    await runWorker(sql);
-    await runWorker(sql);
+    await runWorker(sql, { alerts: true });
+    await runWorker(sql, { alerts: true });
 
     expect(inbox.seen).toHaveLength(1);
     expect(JSON.parse(inbox.seen[0].body.toString()).text).toContain("is not accepting events");

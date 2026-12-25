@@ -245,10 +245,49 @@ async function reclaimExpired(sql: Sql) {
 export type WorkOptions = {
   /** No send is started unless it can finish within this long from now. */
   budgetMs?: number;
+  /** Refresh alerts even if nothing was sent. The scheduler asks for this. */
+  alerts?: boolean;
 };
 
+/** How often a busy lane looks for new work while earlier sends are still out. */
+const LOOK_AGAIN_MS = 500;
+
+// One lane per app in this process. A burst of incoming events joins the lane
+// that is already running instead of starting a hundred that fight for it.
+const lanes = new Map<string, Promise<number>>();
+
+function lane(sql: Sql, app: { id: string; timeout_ms: number }, deadline: number): Promise<number> {
+  let current = lanes.get(app.id);
+  if (!current) {
+    current = drain(sql, app, deadline).finally(() => lanes.delete(app.id));
+    lanes.set(app.id, current);
+  }
+  return current;
+}
+
+async function drain(sql: Sql, app: { id: string; timeout_ms: number }, deadline: number): Promise<number> {
+  const running = new Set<Promise<void>>();
+  let sent = 0;
+  for (;;) {
+    const inTime = Date.now() + app.timeout_ms < deadline;
+    for (const claimed of inTime ? await claim(sql, app.id) : []) {
+      sent++;
+      const task: Promise<void> = send(claimed)
+        .then((result) => finish(sql, claimed, result))
+        // A failure here leaves the lease to expire, and the delivery is retried.
+        .catch((error) => console.error("delivery not recorded", claimed.deliveryId, error))
+        .finally(() => running.delete(task));
+      running.add(task);
+    }
+    if (running.size === 0) return sent;
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([...running, new Promise((resolve) => (timer = setTimeout(resolve, LOOK_AGAIN_MS)))]);
+    clearTimeout(timer);
+  }
+}
+
 /** Sends everything due, each app in its own lane, then updates alerts. */
-export async function runWorker(sql: Sql, { budgetMs = 50_000 }: WorkOptions = {}): Promise<{ sent: number }> {
+export async function runWorker(sql: Sql, { budgetMs = 50_000, alerts = false }: WorkOptions = {}) {
   const deadline = Date.now() + budgetMs;
   await reclaimExpired(sql);
 
@@ -256,28 +295,8 @@ export async function runWorker(sql: Sql, { budgetMs = 50_000 }: WorkOptions = {
     select id, timeout_ms from relay.apps a
      where state <> 'paused'
        and exists (select 1 from relay.deliveries where app_id = a.id and status = 'pending')`;
+  const sent = (await Promise.all(apps.map((app) => lane(sql, app, deadline)))).reduce((a, b) => a + b, 0);
 
-  let sent = 0;
-  await Promise.all(
-    apps.map(async (app) => {
-      const running = new Set<Promise<void>>();
-      for (;;) {
-        const inTime = Date.now() + app.timeout_ms < deadline;
-        for (const claimed of inTime ? await claim(sql, app.id) : []) {
-          sent++;
-          const task: Promise<void> = send(claimed)
-            .then((result) => finish(sql, claimed, result))
-            // A failure here leaves the lease to expire, and the delivery is retried.
-            .catch((error) => console.error("delivery not recorded", claimed.deliveryId, error))
-            .finally(() => running.delete(task));
-          running.add(task);
-        }
-        if (running.size === 0) break;
-        await Promise.race(running);
-      }
-    }),
-  );
-
-  await updateAlerts(sql);
+  if (alerts || sent > 0) await updateAlerts(sql);
   return { sent };
 }
