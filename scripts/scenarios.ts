@@ -16,7 +16,7 @@ function check(label: string, ok: boolean, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${label}${detail ? `  (${detail})` : ""}`);
 }
 
-const mode = (id: string, value: "ok" | "fail") => sql`update relay.demo_receivers set mode = ${value} where id = ${id}`;
+const mode = (id: string, value: "ok" | "fail" | "slow") => sql`update relay.demo_receivers set mode = ${value} where id = ${id}`;
 
 async function post(source: SampleSource) {
   const s = sample(source);
@@ -73,6 +73,22 @@ try {
   await mode("emails", "ok");
   const healed = await until(sent, (rows) => count(rows, "delivered") === 16, 120);
   check("they are delivered once it answers, with no action", count(healed.rows, "delivered", "app_demo_emails") === 8, `${healed.took} s after the fix`);
+
+  console.log("\nA slow app does not delay a healthy one");
+  await sql`update relay.outages set ended_at = now() - interval '1 hour' where ended_at is not null`;
+  await mode("emails", "slow");
+  const slow: string[] = [];
+  for (let i = 0; i < 6; i++) slow.push((await post(stripe)).id);
+  const quick = await until(slow, (rows) => count(rows, "delivered", "app_demo_orders") === 6, 30);
+  check("healthy app gets all 6 meanwhile", count(quick.rows, "delivered", "app_demo_orders") === 6, `after ${quick.took} s`);
+  await wait(20_000);
+  const [{ timeouts }] = await sql<{ timeouts: number }[]>`
+    select count(*)::int as timeouts from relay.attempts t join relay.deliveries d on d.id = t.delivery_id
+     where d.event_id in ${sql(slow)} and t.error like 'No answer within%'`;
+  check("slow sends are cut off and recorded", timeouts > 0, `${timeouts} timed out`);
+  await mode("emails", "ok");
+  const caught = await until(slow, (rows) => count(rows, "delivered") === 12, 120);
+  check("they are delivered once it is quick again", count(caught.rows, "delivered") === 12, `${caught.took} s after the fix`);
 
   console.log("\nRecover by hand: send the same events again");
   const queued = await replay(sql, { eventIds: sent, appId: "app_demo_emails" });

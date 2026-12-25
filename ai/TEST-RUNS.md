@@ -37,6 +37,20 @@ Three runs in a row, every check passed:
 Also 100 events sent at the same moment: 100 accepted within 1 s (95th
 percentile 1.3 s); all deliveries had finished about 15 s later.
 
+## Later run, with a slow app added
+
+| Check | Result |
+|---|---|
+| Brief tests 1 to 3, and sending again by hand | Pass (100 accepted in 9.2 s) |
+| One app answering too slowly: the healthy app gets all 6 meanwhile | Pass |
+| Slow sends cut off at the time limit and recorded | Pass, 5 timed out |
+| Delivered once the slow app is quick again | Pass, 11 s after |
+
+A headless browser also went through the live site: refused a wrong password,
+signed in, sent 100 events from **Try it**, sent a repeat and a tampered
+request, broke an app, opened its outage report and saw it recover. No sideways
+scrolling at 390 px wide on six screens.
+
 ## Not yet checked
 
 - Brief test 4, using the product with no instructions on a laptop and a phone,
