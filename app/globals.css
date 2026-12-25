@@ -43,6 +43,8 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
   table.list tr { border-bottom: 1px solid var(--line); padding: 0.5rem 0; }
   table.list td { border: 0; padding: 0.1rem 0; }
   dl { grid-template-columns: 1fr; } dd { margin-bottom: 0.4rem; }
+  header { justify-content: space-between; }
+  header nav { order: 3; flex-basis: 100%; column-gap: 1.1rem; row-gap: 0.4rem; }
   button, select, input { min-height: 2.6rem; }
 }
 .notice { border-left: 3px solid var(--good); padding-left: 0.75rem; }
