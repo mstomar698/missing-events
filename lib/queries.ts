@@ -24,6 +24,8 @@ export type EventRow = {
   status: "accepted" | "held";
   receivedAt: Date;
   repeatCount: number;
+  amountMinor: number | null;
+  currency: string | null;
   deliveries: Array<{ app: string; appId: string; status: DeliveryStatus }>;
 };
 export type Alert = { id: number; kind: string; targetId: string; message: string; openedAt: Date; notifyError: string | null };
@@ -77,6 +79,7 @@ export async function listEvents(sql: Sql, filter: EventFilter, page = 1, size =
   const rows = await sql<EventRow[]>`
     select e.id, s.name as source, e.type, e.customer, e.reference, e.status,
            e.received_at as "receivedAt", e.repeat_count as "repeatCount",
+           e.amount_minor as "amountMinor", e.currency,
            coalesce((select json_agg(json_build_object('app', a.name, 'appId', a.id, 'status', d.status) order by a.name)
                        from relay.deliveries d join relay.apps a on a.id = d.app_id where d.event_id = e.id), '[]') as deliveries
       from relay.events e join relay.sources s on s.id = e.source_id

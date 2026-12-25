@@ -27,7 +27,7 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
           </p>
           <form action={sendAgain}>
             {hidden.map(([name, value], i) => <input key={i} type="hidden" name={name} value={value} />)}
-            <button type="submit">Send {count} {count === 1 ? "delivery" : "deliveries"}</button>
+            <button type="submit" className="primary">Send {count} {count === 1 ? "delivery" : "deliveries"}</button>
           </form>
         </>
       )}

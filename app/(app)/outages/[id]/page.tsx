@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { outageReport } from "@/lib/outage";
 import { Refresh } from "../../../refresh";
-import { Badge, lasted, money, Time } from "../../../ui";
+import { Badge, Balance, lasted, money, Time } from "../../../ui";
 import { CopyList } from "./copy";
 
 export const metadata = { title: "Outage · Missing Events" };
@@ -33,16 +33,16 @@ export default async function OutagePage({
   return (
     <>
       <Refresh />
-      <h1>{report.appName} {report.endedAt ? "was" : "is"} down</h1>
+      <p><Link href="/outages">← Outages</Link></p>
+      <h1>
+        {customers.length} {customers.length === 1 ? "customer" : "customers"} affected
+      </h1>
       <p className="muted">
-        From <Time at={report.startedAt} />
+        {report.appName} {report.endedAt ? "was" : "is"} down from <Time at={report.startedAt} />
         {report.endedAt ? <> to <Time at={report.endedAt} />, {lasted(report.startedAt, report.endedAt)}.</> : <>, {lasted(report.startedAt, null)} so far.</>}{" "}
         At the start {report.reason}.
       </p>
 
-      <p className="headline">
-        {customers.length} {customers.length === 1 ? "customer" : "customers"} affected
-      </p>
       <p>
         {open === 0
           ? "Every event has now been delivered. There is nothing for you to do."
@@ -52,16 +52,16 @@ export default async function OutagePage({
               ? `${totals.waiting} events are being sent now.`
               : `${totals.waiting} events are held and will be sent when the app answers again.`}
       </p>
-      <ul className="figures">
-        <li><strong>{totals.events}</strong>events caught</li>
-        <li><strong>{totals.delivered}</strong>delivered since</li>
-        <li><strong>{totals.waiting}</strong>waiting</li>
-        <li><strong>{totals.failed}</strong>gave up</li>
-      </ul>
+      <Balance
+        total={{ label: "Events caught", value: totals.events }}
+        delivered={{ label: "Delivered since", value: totals.delivered }}
+        waiting={{ label: "Waiting", value: totals.waiting }}
+        failed={{ label: "Gave up", value: totals.failed }}
+      />
       {sent && <p role="status" className="notice">{sent} queued to send again.</p>}
       <div className="actions">
-        {totals.failed > 0 && <Link href={`${replayBase}&unfinished=1`}>Send what is not delivered again…</Link>}
-        <Link href={replayBase}>Send everything from this outage again…</Link>
+        {totals.failed > 0 && <Link className="button" href={`${replayBase}&unfinished=1`}>Send what is not delivered again…</Link>}
+        <Link className="button" href={replayBase}>Send everything from this outage again…</Link>
       </div>
 
       <h2>Who was affected</h2>
@@ -76,6 +76,7 @@ export default async function OutagePage({
       )}
       {needle && shown.length === 0 && <p>“{q}” is not among the customers in this outage.</p>}
       {shown.length > 0 && (
+        <div className="table-wrap">
         <table className="list">
           <thead>
             <tr><th>Customer</th><th>Orders and payments</th><th>Events</th></tr>
@@ -83,11 +84,11 @@ export default async function OutagePage({
           <tbody>
             {shown.map((c) => (
               <tr key={c.customer}>
-                <td data-label="Customer"><Link href={`/events?q=${encodeURIComponent(c.customer)}`}>{c.customer}</Link></td>
-                <td data-label="Orders and payments">
+                <td className="main"><Link href={`/events?q=${encodeURIComponent(c.customer)}`}>{c.customer}</Link></td>
+                <td>
                   {c.references.map((r) => [r.reference, money(r.amountMinor, r.currency)].filter(Boolean).join(" ")).join(", ")}
                 </td>
-                <td data-label="Events">
+                <td>
                   {c.failed > 0 && <Badge tone="bad">{c.failed} gave up</Badge>}
                   {c.waiting > 0 && <Badge tone="wait">{c.waiting} waiting</Badge>}
                   {c.delivered > 0 && <Badge tone="good">{c.delivered} delivered</Badge>}
@@ -96,6 +97,7 @@ export default async function OutagePage({
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {unknown > 0 && (
         <p>

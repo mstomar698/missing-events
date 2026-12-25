@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { type EventFilter, type Status, STATUSES } from "@/lib/filters";
 import { listApps, listEvents, PAGE_SIZE } from "@/lib/queries";
 import { Refresh } from "../../refresh";
-import { EventTable } from "../../ui";
+import { Ledger } from "../../ui";
 
 export const metadata = { title: "Events · Missing Events" };
 
@@ -29,21 +29,31 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
     ...(filter.search && { q: filter.search }),
   });
 
+  const tab = (status?: Status) => {
+    const query = new URLSearchParams({
+      ...(status && { status }),
+      ...(filter.appId && { app: filter.appId }),
+      ...(filter.search && { q: filter.search }),
+    }).toString();
+    return query ? `/events?${query}` : "/events";
+  };
+
   return (
     <>
       <Refresh />
       <h1>Events</h1>
-      <form className="filters" role="search">
+      <nav className="tabs" aria-label="Status">
+        {[undefined, ...STATUSES].map((status) => (
+          <Link key={status ?? "all"} href={tab(status)} aria-current={filter.status === status ? "page" : undefined}>
+            {status ? WORDS[status] : "All"}
+          </Link>
+        ))}
+      </nav>
+      <form className="filters" role="search" key={tab(filter.status)}>
+        {filter.status && <input type="hidden" name="status" value={filter.status} />}
         <label>
           Find
-          <input type="search" name="q" defaultValue={params.q} placeholder="Email, order, event ID or type" />
-        </label>
-        <label>
-          Status
-          <select name="status" defaultValue={filter.status ?? ""}>
-            <option value="">Any</option>
-            {STATUSES.map((s) => <option key={s} value={s}>{WORDS[s]}</option>)}
-          </select>
+          <input type="search" name="q" defaultValue={params.q} placeholder="Email, order, event ID or type" size={32} />
         </label>
         <label>
           App
@@ -66,7 +76,7 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
         <p>{filtered ? "No event matches these filters." : "Nothing has arrived yet."}</p>
       ) : (
         <form action="/replay">
-          <EventTable events={rows} select />
+          <Ledger events={rows} apps={filter.appId ? apps.filter((a) => a.id === filter.appId) : apps} select />
           <div className="actions">
             <button type="submit">Send selected again…</button>
           </div>

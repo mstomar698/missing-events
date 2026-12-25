@@ -3,7 +3,7 @@ import { Notices } from "@/app/notices";
 import { MODES, receivers } from "@/lib/bench";
 import { db } from "@/lib/db";
 import { Refresh } from "../../refresh";
-import { Badge } from "../../ui";
+import { AppState } from "../../ui";
 import { changeMode, clearAll, createDemo } from "./actions";
 import { Bench } from "./bench";
 
@@ -30,11 +30,11 @@ export default async function TryPage({ searchParams }: { searchParams: Promise<
       <ul className="cards">
         {apps.map((app) => (
           <li key={app.id}>
-            <strong>{app.name}</strong>{" "}
-            <Badge tone={app.appState === "up" ? "good" : app.appState === "down" ? "bad" : "wait"}>
-              {app.appState === "up" ? "Receiving" : app.appState === "down" ? "Seen as down" : "Paused"}
-            </Badge>
-            <form action={changeMode} className="actions">
+            <div className="panel-head">
+              <strong>{app.name}</strong>
+              <AppState state={app.appState} />
+            </div>
+            <form action={changeMode} className="segmented">
               <input type="hidden" name="id" value={app.id} />
               {Object.entries(MODES).map(([mode, label]) => (
                 <button key={mode} name="mode" value={mode} aria-pressed={app.mode === mode}>{label}</button>

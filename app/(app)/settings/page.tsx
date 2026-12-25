@@ -14,12 +14,12 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         retries, signature failures, or a source that has gone quiet. One message per problem.
       </p>
       <Notices {...await searchParams} />
-      <form action={saveWebhook} className="stack">
+      <form action={saveWebhook} className="stack panel">
         <label>
           Slack or Discord webhook address
           <input name="url" type="url" defaultValue={settings.url ?? ""} placeholder="https://hooks.slack.com/services/…" />
         </label>
-        <button type="submit">Save</button>
+        <button type="submit" className="primary">Save</button>
       </form>
       {settings.url && (
         <form action={testWebhook}>

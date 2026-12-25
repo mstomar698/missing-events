@@ -2,7 +2,7 @@ import { Notices } from "@/app/notices";
 import { db } from "@/lib/db";
 import { listApps } from "@/lib/queries";
 import { Refresh } from "../../refresh";
-import { Badge } from "../../ui";
+import { AppState } from "../../ui";
 import { createApp, pause, resume, saveApp } from "./actions";
 
 export const metadata = { title: "Apps · Missing Events" };
@@ -68,15 +68,13 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
       <p className="muted">Where events are delivered. Each app has its own queue, so a slow one does not delay the rest.</p>
       <Notices {...await searchParams} />
       {apps.map((app) => (
-        <section key={app.id} className="delivery">
-          <h2>
-            {app.name}{" "}
-            <Badge tone={app.state === "up" ? "good" : app.state === "down" ? "bad" : "wait"}>
-              {app.state === "up" ? "Receiving" : app.state === "down" ? "Down, events held" : "Paused"}
-            </Badge>
-          </h2>
+        <section key={app.id} className="panel">
+          <div className="panel-head">
+            <h2>{app.name}</h2>
+            <AppState state={app.state} />
+          </div>
           <p className="mono">{app.url}</p>
-          <p className="muted">{app.waiting} waiting · {app.failed} gave up · {app.delivered} delivered</p>
+          <p className="muted">{app.delivered} delivered · {app.waiting} waiting · {app.failed} gave up</p>
           <div className="actions">
             {app.state === "up" ? (
               <form action={pause}><input type="hidden" name="id" value={app.id} /><button>Pause</button></form>
@@ -102,9 +100,9 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
       {apps.length === 0 && <p>No app is connected yet.</p>}
 
       <h2>Add an app</h2>
-      <form action={createApp} className="stack">
+      <form action={createApp} className="stack panel">
         <Fields sources={sources} chosen={new Set()} />
-        <button type="submit">Add app</button>
+        <button type="submit" className="primary">Add app</button>
       </form>
       <details>
         <summary>Code for the receiving app</summary>

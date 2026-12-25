@@ -10,7 +10,7 @@ export function LoginForm() {
       <label htmlFor="password">Demo password</label>
       <input id="password" name="password" type="password" autoComplete="current-password" required autoFocus />
       {error && <p role="alert" className="error">{error}</p>}
-      <button type="submit" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
+      <button type="submit" className="primary" disabled={pending}>{pending ? "Signing in…" : "Sign in"}</button>
     </form>
   );
 }

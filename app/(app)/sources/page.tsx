@@ -28,8 +28,11 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
       <p className="muted">Services that send events. Each has its own address to post to.</p>
       <Notices {...await searchParams} />
       {sources.map((s) => (
-        <section key={s.id} className="delivery">
-          <h2>{s.name} <span className="muted">{KINDS[s.kind]}</span></h2>
+        <section key={s.id} className="panel">
+          <div className="panel-head">
+            <h2>{s.name}</h2>
+            <span className="badge plain">{KINDS[s.kind]}</span>
+          </div>
           <pre tabIndex={0} aria-label={`Address for ${s.name}`}>{`${base}/in/${s.id}`}</pre>
           <p className="muted">
             {s.lastReceivedAt ? <>Last event <Time at={s.lastReceivedAt} />.</> : "Nothing received yet."}{" "}
@@ -61,7 +64,7 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
       {sources.length === 0 && <p>No source yet.</p>}
 
       <h2>Add a source</h2>
-      <form action={createSource} className="stack">
+      <form action={createSource} className="stack panel">
         <label>Name<input name="name" required maxLength={60} /></label>
         <label>
           Kind
@@ -78,7 +81,7 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
             <label key={a.id} className="check"><input type="checkbox" name="app" value={a.id} />{a.name}</label>
           ))}
         </fieldset>
-        <button type="submit">Add source</button>
+        <button type="submit" className="primary">Add source</button>
       </form>
       <p className="muted">
         Another service signs with HMAC-SHA256 of the body, sent as <code>x-signature-256: sha256=…</code>. Without a
