@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { Sql } from "../lib/db.ts";
 import { ingest } from "../lib/ingest.ts";
 import { sign } from "../lib/sign.ts";
+import { addApp as createApp, InputError, pauseApp, resumeApp } from "../lib/manage.ts";
 import { claim, finish, runWorker } from "../lib/worker.ts";
 import { addApp, pause, receiver } from "./receiver.ts";
 import { addSource, freshDatabase, stripeRequest } from "./setup.ts";
@@ -213,6 +214,39 @@ describe("an app that falls over again at once", () => {
         from relay.outages o where app_id = ${id}`;
     expect(outages).toEqual([{ ended_at: null, events: 6 }]);
     expect(await sql`select 1 from relay.alerts where kind = 'app_down'`).toHaveLength(1);
+  });
+});
+
+describe("a paused app", () => {
+  it("gets nothing, stays paused if a send then fails, and catches up on resume", async () => {
+    let healthy = false;
+    const { server, id } = await app(() => (healthy ? 200 : 503), { concurrency: 3 });
+    for (const n of [1, 2, 3]) await post(`evt_${n}`);
+    const underWay = await claim(sql, id);
+
+    await pauseApp(sql, id);
+    for (const claimed of underWay) {
+      await finish(sql, claimed, { outcome: "unavailable", statusCode: 503, error: null, responseBody: null, durationMs: 1 });
+    }
+    await sql`update relay.deliveries set next_attempt_at = now()`;
+    await runWorker(sql);
+
+    expect(await stateOf(id)).toBe("paused");
+    expect(server.seen).toHaveLength(0);
+
+    healthy = true;
+    await resumeApp(sql, id);
+    await runWorker(sql);
+    expect(server.seen).toHaveLength(3);
+  });
+
+  it("cannot be pointed at a private address", async () => {
+    process.env.ALLOW_PRIVATE_TARGETS = "0";
+    const input = { name: "x", timeoutS: 5, maxConcurrency: 1 };
+    await expect(createApp(sql, { ...input, url: "http://169.254.169.254/latest" }, [])).rejects.toThrow(InputError);
+    await expect(createApp(sql, { ...input, url: "http://localhost:5432" }, [])).rejects.toThrow(InputError);
+    await expect(createApp(sql, { ...input, url: "ftp://example.com" }, [])).rejects.toThrow(InputError);
+    process.env.ALLOW_PRIVATE_TARGETS = "1";
   });
 });
 

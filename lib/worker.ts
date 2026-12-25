@@ -172,7 +172,8 @@ export async function finish(sql: Sql, claimed: Done, result: Result): Promise<v
            set status = 'pending', tries = ${tries}, next_attempt_at = now() + make_interval(secs => ${jittered}), ${release}
          where id = ${claimed.deliveryId}`;
     }
-    if (result.outcome === "unavailable") await markDownIfFailing(tx, claimed.appId, result);
+    // A send already under way when the app was paused must not unpause it.
+    if (result.outcome === "unavailable" && app.state === "up") await markDownIfFailing(tx, claimed.appId, result);
   });
 }
 
