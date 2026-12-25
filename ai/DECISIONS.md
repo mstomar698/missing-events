@@ -8,3 +8,4 @@
 | 2026-12-25 | Start with the plan as written: Next.js on Vercel, Supabase Postgres as database and queue, outage report as the extra feature | Accepted as a starting point, to be revisited at the first prototype | Cloudflare Durable Objects; a worker on Railway | Mayank |
 | 2026-12-25 | Plain SQL with `postgres.js`, tables in their own `relay` schema | Every query is visible and explainable; the schema is not exposed by Supabase's public API | An ORM; tables in `public` with row security | Claude |
 | 2026-12-25 | Tests run against a local Postgres 17 | Tests must not touch the live database | A test schema on Supabase | Claude |
+| 2026-12-25 | Conventional Commits, one change per commit; reworded the unpushed commits, keeping order and dates | Asked for industry-standard history | Force-pushing to reword the three already on GitHub | Mayank set the rule, Claude chose what to reword |

@@ -25,3 +25,7 @@
 
 > keep in mind as i mentioned in CLADUE.md that we commit stuff in order not all at once, liek when we finalise the decision for skeleton u should have commited then, also create .env.example as well so we can track when we added which vars.
 > keep that in memory as well so this doens't get missed and we get only one final commit
+
+### 4. 2026-12-25, sent while the first code was being written
+
+> aslo your commits are nto following proper procedure, please use proper commit patterns used across the industry for each. also make sure we get a proper recocrd of these in memory so i dont have ot repeat myself
