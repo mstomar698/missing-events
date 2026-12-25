@@ -1,14 +1,14 @@
-import type postgres from "postgres";
 import type { Sql } from "./db.ts";
+import type { Query } from "./sql.ts";
 
 export const STATUSES = ["waiting", "failed", "delivered", "held"] as const;
 export type Status = (typeof STATUSES)[number];
 export type EventFilter = { status?: Status; appId?: string; sourceId?: string; search?: string };
 
 /** SQL conditions for a list filter; `e` is relay.events. */
-export function where(sql: Sql, filter: EventFilter): postgres.Fragment {
+export function where(sql: Sql, filter: EventFilter): Query {
   const app = filter.appId ? sql`and d.app_id = ${filter.appId}` : sql``;
-  const has = (condition: postgres.Fragment) =>
+  const has = (condition: Query) =>
     sql`and exists (select 1 from relay.deliveries d where d.event_id = e.id ${app} and ${condition})`;
   const like = `%${(filter.search ?? "").replace(/[\\%_]/g, "\\$&")}%`;
 

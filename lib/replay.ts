@@ -1,6 +1,6 @@
-import type postgres from "postgres";
 import type { Sql } from "./db.ts";
 import { type EventFilter, where } from "./filters.ts";
+import type { Query } from "./sql.ts";
 
 /** What to send again. */
 export type Target =
@@ -13,7 +13,7 @@ export type Target =
  * The deliveries a target covers. Anything being sent right now is left alone,
  * and so is anything whose payload has been trimmed.
  */
-function selection(sql: Sql, target: Target): postgres.Fragment {
+function selection(sql: Sql, target: Target): Query {
   const scope =
     "deliveryId" in target ? sql`d.id = ${target.deliveryId}`
     : "eventIds" in target

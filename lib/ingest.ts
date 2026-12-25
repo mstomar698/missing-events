@@ -62,7 +62,7 @@ export async function ingest(sql: Sql, sourceId: string, headers: Headers, body:
 }
 
 /** One delivery for every app this source feeds. */
-async function queue(tx: Sql | import("postgres").TransactionSql<{ int8: number }>, eventId: string, sourceId: string) {
+async function queue(tx: Sql, eventId: string, sourceId: string) {
   await tx`
     with queued as (
       insert into relay.deliveries (event_id, app_id)

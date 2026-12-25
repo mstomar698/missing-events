@@ -1,4 +1,3 @@
-import type postgres from "postgres";
 import { updateAlerts } from "./alerts.ts";
 import type { Sql } from "./db.ts";
 import { type Result, send } from "./send.ts";
@@ -11,7 +10,7 @@ const MAX_PROBE_GAP_S = 60;
 const SAME_OUTAGE_S = 120;
 const LEASE_MARGIN_S = 20;
 
-type Tx = postgres.TransactionSql<{ int8: number }>;
+type Tx = Sql;
 type Trigger = "auto" | "probe" | "replay";
 
 export type Claim = {
