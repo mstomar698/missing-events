@@ -45,3 +45,4 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
   dl { grid-template-columns: 1fr; } dd { margin-bottom: 0.4rem; }
   button, select, input { min-height: 2.6rem; }
 }
+.notice { border-left: 3px solid var(--good); padding-left: 0.75rem; }

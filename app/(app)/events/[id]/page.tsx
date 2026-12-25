@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { type Attempt, eventDetail } from "@/lib/queries";
@@ -21,9 +22,16 @@ function summary(a: Attempt) {
   return a.error ?? "No answer";
 }
 
-export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EventPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ sent?: string }>;
+}) {
   const event = await eventDetail(db(), (await params).id);
   if (!event) notFound();
+  const { sent } = await searchParams;
 
   return (
     <>
@@ -48,10 +56,14 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       </dl>
 
       <h2>Where it went</h2>
+      {sent && <p role="status" className="notice">{sent} queued to send again.</p>}
       {event.deliveries.length === 0 && <p>It has not been sent anywhere.</p>}
       {event.deliveries.map((d) => (
         <section key={d.id} className="delivery">
           <h3>{d.app} <DeliveryBadge status={d.status} /></h3>
+          {d.status !== "sending" && !event.trimmedAt && (
+            <p><Link href={`/replay?id=${event.id}&app=${d.appId}&back=/events/${event.id}`}>Send to {d.app} again…</Link></p>
+          )}
           {d.status === "pending" && (
             <p className="muted">
               {d.appState === "down" ? "Held until the app answers again." : d.appState === "paused" ? "Held while the app is paused." : <>Next try <Time at={d.nextAttemptAt} />.</>}

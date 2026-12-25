@@ -22,6 +22,12 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (n: number) => `/events?${new URLSearchParams({ ...(params as Record<string, string>), page: String(n) })}`;
   const filtered = Boolean(filter.status || filter.appId || filter.search);
+  const all = new URLSearchParams({
+    all: "1",
+    ...(filter.status && { status: filter.status }),
+    ...(filter.appId && { app: filter.appId }),
+    ...(filter.search && { q: filter.search }),
+  });
 
   return (
     <>
@@ -49,11 +55,22 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
         <button type="submit">Show</button>
         {filtered && <Link href="/events">Clear</Link>}
       </form>
-      <p className="muted">{total} {total === 1 ? "event" : "events"}</p>
+      {params.sent && <p role="status" className="notice">{params.sent} queued to send again.</p>}
+      <p className="muted">
+        {total} {total === 1 ? "event" : "events"}
+        {filtered && filter.status !== "held" && total > 0 && (
+          <> · <Link href={`/replay?${all}`}>Send all matching again…</Link></>
+        )}
+      </p>
       {rows.length === 0 ? (
         <p>{filtered ? "No event matches these filters." : "Nothing has arrived yet."}</p>
       ) : (
-        <EventTable events={rows} />
+        <form action="/replay">
+          <EventTable events={rows} select />
+          <div className="actions">
+            <button type="submit">Send selected again…</button>
+          </div>
+        </form>
       )}
       {pages > 1 && (
         <nav className="pages" aria-label="Pages">
