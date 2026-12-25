@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { connect, type Sql } from "../lib/db.ts";
 import { newId } from "../lib/id.ts";
 import { hmac, type Headers, type SourceKind } from "../lib/verify.ts";
@@ -9,7 +9,8 @@ export async function freshDatabase(): Promise<Sql> {
   if (!url) throw new Error("Run the tests with `npm test`.");
   const sql = connect(url, 10);
   await sql`drop schema if exists relay cascade`;
-  await sql.unsafe(readFileSync(new URL("../db/migrations/0001_init.sql", import.meta.url), "utf8"));
+  const dir = new URL("../db/migrations/", import.meta.url);
+  for (const name of readdirSync(dir).sort()) await sql.unsafe(readFileSync(new URL(name, dir), "utf8"));
   return sql;
 }
 
