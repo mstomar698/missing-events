@@ -33,7 +33,7 @@ export default async function Sources({ searchParams }: { searchParams: Promise<
             <h2>{s.name}</h2>
             <span className="badge plain">{KINDS[s.kind]}</span>
           </div>
-          <pre tabIndex={0} aria-label={`Address for ${s.name}`}>{`${base}/in/${s.id}`}</pre>
+          <pre className="address" tabIndex={0} aria-label={`Address for ${s.name}`}>{`${base}/in/${s.id}`}</pre>
           <p className="muted">
             {s.lastReceivedAt ? <>Last event <Time at={s.lastReceivedAt} />.</> : "Nothing received yet."}{" "}
             {s.apps ? `Delivers to ${s.apps}.` : "Not connected to any app, so events are only stored."}

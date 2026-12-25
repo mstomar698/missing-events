@@ -9,7 +9,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   return (
     <>
       <h1>Alerts</h1>
-      <p>
+      <p className="muted">
         You are told when something cannot fix itself: an app down for longer than it should be, events that used up their
         retries, signature failures, or a source that has gone quiet. One message per problem.
       </p>
