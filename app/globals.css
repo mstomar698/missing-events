@@ -46,3 +46,6 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
   button, select, input { min-height: 2.6rem; }
 }
 .notice { border-left: 3px solid var(--good); padding-left: 0.75rem; }
+.delivery { border-top: 1px solid var(--line); padding-top: 0.25rem; margin-top: 1rem; }
+fieldset { border: 1px solid var(--line); border-radius: 4px; }
+summary { cursor: pointer; padding: 0.25rem 0; }

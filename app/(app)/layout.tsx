@@ -5,6 +5,9 @@ import { requireSession } from "@/lib/auth";
 const PAGES = [
   ["/", "Overview"],
   ["/events", "Events"],
+  ["/apps", "Apps"],
+  ["/sources", "Sources"],
+  ["/settings", "Alerts"],
 ];
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
