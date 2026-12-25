@@ -1,0 +1,67 @@
+import Link from "next/link";
+import { db } from "@/lib/db";
+import { type EventFilter, type Status, STATUSES } from "@/lib/filters";
+import { listApps, listEvents, PAGE_SIZE } from "@/lib/queries";
+import { Refresh } from "../../refresh";
+import { EventTable } from "../../ui";
+
+export const metadata = { title: "Events · Missing Events" };
+
+const WORDS: Record<Status, string> = { waiting: "Waiting", failed: "Gave up", delivered: "Delivered", held: "Set aside" };
+
+export default async function Events({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const params = await searchParams;
+  const filter: EventFilter = {
+    status: STATUSES.find((s) => s === params.status),
+    appId: params.app || undefined,
+    search: params.q?.trim() || undefined,
+  };
+  const page = Math.max(1, Number(params.page) || 1);
+  const sql = db();
+  const [{ rows, total }, apps] = await Promise.all([listEvents(sql, filter, page), listApps(sql)]);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const link = (n: number) => `/events?${new URLSearchParams({ ...(params as Record<string, string>), page: String(n) })}`;
+  const filtered = Boolean(filter.status || filter.appId || filter.search);
+
+  return (
+    <>
+      <Refresh />
+      <h1>Events</h1>
+      <form className="filters" role="search">
+        <label>
+          Find
+          <input type="search" name="q" defaultValue={params.q} placeholder="Email, order, event ID or type" />
+        </label>
+        <label>
+          Status
+          <select name="status" defaultValue={filter.status ?? ""}>
+            <option value="">Any</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{WORDS[s]}</option>)}
+          </select>
+        </label>
+        <label>
+          App
+          <select name="app" defaultValue={filter.appId ?? ""}>
+            <option value="">All apps</option>
+            {apps.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <button type="submit">Show</button>
+        {filtered && <Link href="/events">Clear</Link>}
+      </form>
+      <p className="muted">{total} {total === 1 ? "event" : "events"}</p>
+      {rows.length === 0 ? (
+        <p>{filtered ? "No event matches these filters." : "Nothing has arrived yet."}</p>
+      ) : (
+        <EventTable events={rows} />
+      )}
+      {pages > 1 && (
+        <nav className="pages" aria-label="Pages">
+          {page > 1 && <Link href={link(page - 1)}>Newer</Link>}
+          <span>Page {page} of {pages}</span>
+          {page < pages && <Link href={link(page + 1)}>Older</Link>}
+        </nav>
+      )}
+    </>
+  );
+}
