@@ -14,12 +14,20 @@ export type Ingested =
 
 type Source = { id: string; name: string; kind: SourceKind; secret: string | null; id_header: string | null };
 
+// Added by the hosting platform or the browser. Some carry tokens that must not be stored.
+const PLATFORM_HEADERS = /^(host|connection|cookie|forwarded|x-real-ip|x-forwarded-.*|x-vercel-.*)$/;
+
+export function senderHeaders(all: Headers): Headers {
+  return Object.fromEntries(Object.entries(all).filter(([name]) => !PLATFORM_HEADERS.test(name)));
+}
+
 /**
  * Stores a request. It returns 200 only after the event and one delivery per
  * app are committed, so anything acknowledged is on disk.
  */
 export async function ingest(sql: Sql, sourceId: string, headers: Headers, body: Buffer): Promise<Ingested> {
   if (body.length > MAX_BODY_BYTES) return { status: 413, outcome: "too_large" };
+  headers = senderHeaders(headers);
 
   const [source] = await sql<Source[]>`
     select id, name, kind, secret, id_header from relay.sources where id = ${sourceId}`;

@@ -109,3 +109,14 @@ describe("signatures", () => {
     expect(verify("stripe", "whsec_test", headers, changed).ok).toBe(false);
   });
 });
+
+describe("stored headers", () => {
+  it("drops platform headers, which can carry tokens", async () => {
+    const source = await addSource(sql);
+    const { headers, body } = stripeRequest("evt_headers");
+    await ingest(sql, source, { ...headers, "x-vercel-oidc-token": "secret", cookie: "a=b" }, body);
+
+    const [event] = await sql`select headers from relay.events where source_id = ${source}`;
+    expect(Object.keys(event.headers).sort()).toEqual(["content-type", "stripe-signature"]);
+  });
+});
