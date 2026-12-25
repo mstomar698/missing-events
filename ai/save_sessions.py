@@ -55,7 +55,7 @@ def private_literals():
                 continue
             name, value = match[1], match[2].strip().strip("\"'")
             names.add(name)
-            secret = re.search(r"KEY|SECRET|TOKEN|PASSWORD|PEPPER|DSN", name) or re.search(r"://[^/]*:[^/]*@", value)
+            secret = re.search(r"KEY|SECRET|TOKEN|PASSWORD|PEPPER|DSN", name, re.I) or re.search(r"://[^/]*:[^/]*@", value)
             if secret and len(value) >= 8:
                 found[value] = "key"
 
