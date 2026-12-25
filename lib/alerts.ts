@@ -1,0 +1,76 @@
+import { fetch } from "undici";
+import type { Sql } from "./db.ts";
+import { outbound, urlProblem } from "./net.ts";
+
+/** Opens and closes alerts to match what is true now, then sends new ones. */
+export async function updateAlerts(sql: Sql): Promise<void> {
+  // An app down longer than it was given to recover on its own.
+  await sql`
+    insert into relay.alerts (kind, target_id, message)
+    select 'app_down', a.id,
+           a.name || ' is not accepting events (' || o.reason || '). Events are being held and will be sent when it recovers.'
+      from relay.outages o join relay.apps a on a.id = o.app_id
+     where o.ended_at is null and o.started_at <= now() - make_interval(secs => a.alert_after_s)
+    on conflict (kind, target_id) where resolved_at is null do nothing`;
+
+  // Events that used up their retries: one alert per app, not per event.
+  await sql`
+    insert into relay.alerts (kind, target_id, message)
+    select 'needs_you', a.id,
+           a.name || ' keeps failing ' || count(*) || ' event(s). Retries are used up. Fix the cause, then send them again.'
+      from relay.deliveries d join relay.apps a on a.id = d.app_id
+     where d.status = 'failed'
+     group by a.id, a.name
+    on conflict (kind, target_id) where resolved_at is null do update set message = excluded.message`;
+  await sql`
+    update relay.alerts set resolved_at = now()
+     where kind = 'needs_you' and resolved_at is null
+       and not exists (select 1 from relay.deliveries where app_id = target_id and status = 'failed')`;
+
+  // A source that stopped sending, for instance a removed Shopify subscription.
+  await sql`
+    insert into relay.alerts (kind, target_id, message)
+    select 'source_quiet', s.id,
+           'Nothing has arrived from ' || s.name || ' for longer than expected. Check that it is still subscribed.'
+      from relay.sources s
+     where s.quiet_after_s is not null
+       and coalesce(s.last_received_at, s.created_at) <= now() - make_interval(secs => s.quiet_after_s)
+    on conflict (kind, target_id) where resolved_at is null do nothing`;
+
+  await notify(sql);
+}
+
+/** Posts unsent alerts to the Slack or Discord style webhook, if one is set. */
+async function notify(sql: Sql): Promise<void> {
+  const [settings] = await sql<{ alert_webhook_url: string | null }[]>`select alert_webhook_url from relay.settings`;
+  const url = settings?.alert_webhook_url;
+  if (!url || urlProblem(url)) return;
+
+  // Claim first so two workers do not send the same alert.
+  const due = await sql<{ id: number; message: string }[]>`
+    update relay.alerts set notified_at = now(), notify_attempts = notify_attempts + 1
+     where id in (select id from relay.alerts
+                   where notified_at is null and resolved_at is null and notify_attempts < 5
+                   order by id limit 10 for update skip locked)
+    returning id, message`;
+
+  for (const alert of due) {
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // Slack reads "text", Discord reads "content".
+        body: JSON.stringify({ text: alert.message, content: alert.message }),
+        redirect: "manual",
+        signal: AbortSignal.timeout(5000),
+        dispatcher: outbound,
+      });
+      if (!response.ok) throw new Error(`The alert webhook answered ${response.status}.`);
+      await sql`update relay.alerts set notify_error = null where id = ${alert.id}`;
+    } catch (error) {
+      await sql`
+        update relay.alerts set notified_at = null, notify_error = ${(error as Error).message}
+         where id = ${alert.id}`;
+    }
+  }
+}
