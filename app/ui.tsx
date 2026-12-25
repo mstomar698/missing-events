@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { DeliveryStatus, EventRow } from "@/lib/queries";
+import type { DeliveryStatus, EventRow, OutageRow } from "@/lib/queries";
 import { LocalTime } from "./local-time";
 
 const DELIVERY_WORDS: Record<DeliveryStatus, string> = {
@@ -28,6 +28,31 @@ export const Time = ({ at }: { at: Date | string }) => <LocalTime iso={new Date(
 export function money(amountMinor: number | null, currency: string | null) {
   if (amountMinor === null || !currency) return null;
   return `${(amountMinor / 100).toFixed(2)} ${currency}`;
+}
+
+export function lasted(from: Date, to: Date | null) {
+  const seconds = Math.max(1, Math.round(((to ?? new Date()).getTime() - from.getTime()) / 1000));
+  if (seconds < 90) return `${seconds} s`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
+  return `${(seconds / 3600).toFixed(1)} h`;
+}
+
+export function OutageList({ outages }: { outages: OutageRow[] }) {
+  return (
+    <ul className="outages">
+      {outages.map((o) => (
+        <li key={o.id}>
+          <Link href={`/outages/${o.id}`}>
+            {o.app}, {o.endedAt ? `down for ${lasted(o.startedAt, o.endedAt)}` : `down now, for ${lasted(o.startedAt, null)}`}
+          </Link>{" "}
+          <span className="muted">
+            from <Time at={o.startedAt} /> · {o.customers} {o.customers === 1 ? "customer" : "customers"} · {o.events} events
+            {o.unfinished > 0 ? `, ${o.unfinished} not delivered yet` : ", all delivered"}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function EventTable({ events, select }: { events: EventRow[]; select?: boolean }) {

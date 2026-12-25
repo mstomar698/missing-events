@@ -49,3 +49,7 @@ dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
 .delivery { border-top: 1px solid var(--line); padding-top: 0.25rem; margin-top: 1rem; }
 fieldset { border: 1px solid var(--line); border-radius: 4px; }
 summary { cursor: pointer; padding: 0.25rem 0; }
+.outages { padding-left: 1.2rem; } .outages li { margin-bottom: 0.4rem; }
+.headline { font-size: 2rem; font-weight: 600; line-height: 1.2; margin: 0.5rem 0; }
+.figures { display: flex; gap: 2rem; flex-wrap: wrap; padding: 0; list-style: none; }
+.figures strong { display: block; font-size: 1.5rem; }

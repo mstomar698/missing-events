@@ -2,10 +2,10 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { overview } from "@/lib/queries";
 import { Refresh } from "../refresh";
-import { Badge, EventTable, Time } from "../ui";
+import { Badge, EventTable, OutageList, Time } from "../ui";
 
 export default async function Overview() {
-  const { alerts, apps, recent, counts, overdueSeconds } = await overview(db());
+  const { alerts, apps, recent, counts, overdueSeconds, outages } = await overview(db());
   const down = apps.filter((a) => a.state === "down");
 
   return (
@@ -51,6 +51,14 @@ export default async function Overview() {
             </li>
           ))}
         </ul>
+      )}
+
+      {outages.length > 0 && (
+        <>
+          <h2>Recent outages</h2>
+          <OutageList outages={outages} />
+          <p><Link href="/outages">All outages</Link></p>
+        </>
       )}
 
       <h2>Latest events</h2>

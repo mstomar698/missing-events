@@ -5,6 +5,7 @@ import { requireSession } from "@/lib/auth";
 const PAGES = [
   ["/", "Overview"],
   ["/events", "Events"],
+  ["/outages", "Outages"],
   ["/apps", "Apps"],
   ["/sources", "Sources"],
   ["/settings", "Alerts"],

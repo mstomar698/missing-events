@@ -47,6 +47,32 @@ export async function openAlerts(sql: Sql) {
       from relay.alerts where resolved_at is null order by opened_at`;
 }
 
+export type OutageRow = {
+  id: number;
+  app: string;
+  startedAt: Date;
+  endedAt: Date | null;
+  events: number;
+  unfinished: number;
+  customers: number;
+};
+
+export async function listOutages(sql: Sql, limit = 50) {
+  return sql<OutageRow[]>`
+    select o.id, a.name as app, o.started_at as "startedAt", o.ended_at as "endedAt",
+           count(d.id)::int as events,
+           count(d.id) filter (where d.status <> 'delivered')::int as unfinished,
+           count(distinct lower(e.customer))::int as customers
+      from relay.outages o
+      join relay.apps a on a.id = o.app_id
+      left join relay.outage_deliveries od on od.outage_id = o.id
+      left join relay.deliveries d on d.id = od.delivery_id
+      left join relay.events e on e.id = d.event_id
+     group by o.id, a.name
+     order by (o.ended_at is null) desc, o.started_at desc
+     limit ${limit}`;
+}
+
 export async function listEvents(sql: Sql, filter: EventFilter, page = 1, size = PAGE_SIZE) {
   const rows = await sql<EventRow[]>`
     select e.id, s.name as source, e.type, e.customer, e.reference, e.status,
@@ -63,7 +89,7 @@ export async function listEvents(sql: Sql, filter: EventFilter, page = 1, size =
 }
 
 export async function overview(sql: Sql) {
-  const [alerts, apps, recent, [counts], [late]] = await Promise.all([
+  const [alerts, apps, recent, [counts], [late], outages] = await Promise.all([
     openAlerts(sql),
     listApps(sql),
     listEvents(sql, {}, 1, 8),
@@ -75,8 +101,9 @@ export async function overview(sql: Sql) {
       select extract(epoch from now() - min(d.next_attempt_at))::int as seconds
         from relay.deliveries d join relay.apps a on a.id = d.app_id
        where d.status = 'pending' and a.state = 'up' and d.next_attempt_at <= now()`,
+    listOutages(sql, 3),
   ]);
-  return { alerts, apps, recent: recent.rows, counts, overdueSeconds: late.seconds ?? 0 };
+  return { alerts, apps, recent: recent.rows, counts, overdueSeconds: late.seconds ?? 0, outages };
 }
 
 export type Attempt = {
