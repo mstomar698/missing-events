@@ -11,6 +11,7 @@ import json
 import pathlib
 import re
 import subprocess
+import sys
 
 PROJECT = pathlib.Path(__file__).resolve().parent.parent
 HOME = pathlib.Path.home()
@@ -81,6 +82,10 @@ def private_literals():
     if settings.exists():
         for name in re.findall(r"rm:([\w.-]+\.\w+)", settings.read_text()):
             found[name] = "private-settings"
+    # Database organisation IDs turn up in tool results.
+    for path in SOURCE.rglob("*.jsonl"):
+        for value in re.findall(r'organization_(?:id|slug)\\*":\s*\\*"([a-z]{20})', path.read_text(errors="replace")):
+            found[value] = "account-id"
     return found, names
 
 
@@ -144,6 +149,18 @@ def redact_record(raw, compiled, counts):
     return json.dumps(clean, ensure_ascii=False, separators=(",", ":"))
 
 
+def leftovers(compiled):
+    """Keys and tokens still in the copy, which must never be committed."""
+    checks = [(label, pattern) for label, pattern in compiled if label in ("key", "token")]
+    found = collections.Counter()
+    for path in OUT.rglob("*"):
+        if path.is_file():
+            text = path.read_text(errors="replace")
+            for label, pattern in checks:
+                found[label] += len(pattern.findall(text))
+    return +found
+
+
 def main():
     compiled = rules()
     counts = collections.Counter()
@@ -169,6 +186,9 @@ def main():
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text)
     print(dict(counts))
+    survived = leftovers(compiled)
+    if survived:
+        sys.exit(f"Private values survived redaction, do not commit: {dict(survived)}")
 
 
 if __name__ == "__main__":
