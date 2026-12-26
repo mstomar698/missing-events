@@ -72,7 +72,9 @@ export async function updateApp(sql: Sql, id: string, input: AppInput, sourceIds
 export async function pauseApp(sql: Sql, id: string) {
   await sql`update relay.apps set state = 'paused', state_since = now() where id = ${id}`;
   // She knows about it now, and nothing will be sent until she resumes it.
-  await sql`update relay.alerts set resolved_at = now() where kind = 'app_down' and target_id = ${id} and resolved_at is null`;
+  await sql`
+    update relay.alerts set resolved_at = now()
+     where kind in ('app_down', 'retrying') and target_id = ${id} and resolved_at is null`;
 }
 
 /** Sends to the app again from now, whether it was paused or marked down. */
@@ -81,7 +83,9 @@ export async function resumeApp(sql: Sql, id: string) {
     await tx`update relay.apps set state = 'up', state_since = now(), probe_count = 0, next_probe_at = null where id = ${id}`;
     await tx`update relay.outages set ended_at = now() where app_id = ${id} and ended_at is null`;
     await tx`update relay.deliveries set next_attempt_at = now(), failing_since = null where app_id = ${id} and status = 'pending'`;
-    await tx`update relay.alerts set resolved_at = now() where kind = 'app_down' and target_id = ${id} and resolved_at is null`;
+    await tx`
+      update relay.alerts set resolved_at = now()
+       where kind in ('app_down', 'retrying') and target_id = ${id} and resolved_at is null`;
   });
 }
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { updateAlerts } from "../lib/alerts.ts";
 import type { Sql } from "../lib/db.ts";
 import { ingest } from "../lib/ingest.ts";
@@ -81,3 +81,119 @@ describe("alerts", () => {
     await server.close();
   });
 });
+
+describe("the alert for deliveries that keep failing", () => {
+  let server: Awaited<ReturnType<typeof receiver>>;
+  let status = 422;
+  let source: string;
+  let app: string;
+
+  beforeEach(async () => {
+    status = 422;
+    server = await receiver(() => status);
+    source = await addSource(sql);
+    app = await addApp(sql, source, server.url, { delays: [600, 600, 600] });
+    await sql`update relay.apps set alert_after_s = 120 where id = ${app}`;
+  });
+  afterEach(() => server.close());
+
+  async function fail(...names: string[]) {
+    for (const name of names) {
+      const r = stripeRequest(name);
+      await ingest(sql, source, r.headers, r.body);
+    }
+    await runWorker(sql);
+  }
+  const longAgo = () => sql`update relay.deliveries set failing_since = now() - interval '5 minutes' where failing_since is not null`;
+  const retryNow = () => sql`update relay.deliveries set next_attempt_at = now() where status = 'pending'`;
+  const open = () => sql`select kind, message from relay.alerts where resolved_at is null order by kind`;
+
+  it("is raised once, after the app's delay, with the count and the last answer", async () => {
+    await fail("evt_1", "evt_2", "evt_3");
+    await updateAlerts(sql);
+    expect(await open()).toEqual([]);
+    expect(await workDue()).toBe(false);
+
+    await longAgo();
+    expect(await workDue()).toBe(true);
+    await updateAlerts(sql);
+    await updateAlerts(sql);
+
+    const alerts = await open();
+    expect(alerts.map((a) => a.kind)).toEqual(["retrying"]);
+    expect(alerts[0].message).toContain("3 deliveries");
+    expect(alerts[0].message).toContain("422");
+    expect(alerts[0].message).toContain("still retrying");
+    expect(await sql`select 1 from relay.alerts`).toHaveLength(1);
+    expect(await workDue()).toBe(false);
+  });
+
+  it("is not raised for a failure that recovers before the delay", async () => {
+    await fail("evt_1");
+    status = 200;
+    await retryNow();
+    await runWorker(sql, { alerts: true });
+
+    expect(await sql`select 1 from relay.alerts`).toHaveLength(0);
+  });
+
+  it("closes once nothing is failing", async () => {
+    await fail("evt_1");
+    await longAgo();
+    await updateAlerts(sql);
+    expect(await open()).toHaveLength(1);
+
+    status = 200;
+    await retryNow();
+    await runWorker(sql);
+
+    expect(await open()).toEqual([]);
+  });
+
+  it("gives way to the app-down alert, and is never raised for a down app", async () => {
+    status = 500;
+    await fail("evt_1");
+    await longAgo();
+    await updateAlerts(sql);
+    expect((await open()).map((a) => a.kind)).toEqual(["retrying"]);
+
+    await fail("evt_2", "evt_3");
+    await sql`update relay.outages set started_at = now() - interval '5 minutes'`;
+    await longAgo();
+    await updateAlerts(sql);
+
+    expect((await open()).map((a) => a.kind)).toEqual(["app_down"]);
+    expect(await workDue()).toBe(false);
+  });
+
+  it("is not raised for a paused app, and pausing closes it", async () => {
+    await fail("evt_1");
+    await longAgo();
+    await updateAlerts(sql);
+    await pauseApp(sql, app);
+    expect(await open()).toEqual([]);
+
+    await updateAlerts(sql);
+    expect(await open()).toEqual([]);
+    expect(await workDue()).toBe(false);
+  });
+
+  it("does not sit beside 'gave up' for the same fault, but does for a new one", async () => {
+    await sql`update relay.apps set retry_delays_s = '{}' where id = ${app}`;
+    await fail("evt_gone");
+    await sql`update relay.apps set retry_delays_s = '{600}' where id = ${app}`;
+    await fail("evt_still");
+    await longAgo();
+    await updateAlerts(sql);
+    expect((await open()).map((a) => a.kind)).toEqual(["needs_you"]);
+    expect(await workDue()).toBe(false);
+
+    // The app took something since it gave up, so what fails now is something else.
+    status = 200;
+    await fail("evt_fine");
+    status = 422;
+    await updateAlerts(sql);
+    expect((await open()).map((a) => a.kind)).toEqual(["needs_you", "retrying"]);
+  });
+});
+

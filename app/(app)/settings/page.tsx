@@ -10,8 +10,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <>
       <h1>Alerts</h1>
       <p className="muted">
-        You are told when something cannot fix itself: an app down for longer than it should be, events that used up their
-        retries, signature failures, or a source that has gone quiet. One message per problem.
+        You are told when something is wrong for longer than it should be: an app down, deliveries that keep failing, events
+        that used up their retries, signature failures, or a source that has gone quiet. One message per problem.
       </p>
       <Notices {...await searchParams} />
       <form action={saveWebhook} className="stack panel">

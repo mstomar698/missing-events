@@ -31,6 +31,27 @@ export async function updateAlerts(sql: Sql): Promise<void> {
      where kind = 'needs_you' and resolved_at is null
        and not exists (select 1 from relay.deliveries where app_id = target_id and status = 'failed')`;
 
+  // Failing for longer than the app's delay, but not down and not yet given up on. An app
+  // that refuses each event is never marked down, and would otherwise be silent for hours.
+  await sql`
+    update relay.alerts set resolved_at = now()
+     where kind = 'retrying' and resolved_at is null
+       and not exists (select 1 from relay.failing_apps where app_id = target_id)`;
+  await sql`
+    insert into relay.alerts (kind, target_id, message)
+    select 'retrying', f.app_id,
+           f.name || ' is failing ' || f.failing || case when f.failing = 1 then ' delivery' else ' deliveries' end
+             || '. Last answer: ' || coalesce(last.status_code::text || '.', last.error, 'none.')
+             || ' We are still retrying.'
+      from relay.failing_apps f
+      left join lateral (
+        select t.status_code, t.error from relay.attempts t join relay.deliveries d on d.id = t.delivery_id
+         where t.app_id = f.app_id and d.failing_since is not null and t.outcome in ('rejected', 'unavailable', 'unknown')
+         order by t.finished_at desc limit 1) as last on true
+     where f.due or exists (select 1 from relay.alerts
+                             where kind = 'retrying' and target_id = f.app_id and resolved_at is null)
+    on conflict (kind, target_id) where resolved_at is null do update set message = excluded.message`;
+
   // A source that stopped sending, for instance a removed Shopify subscription.
   await sql`
     insert into relay.alerts (kind, target_id, message)
