@@ -59,7 +59,10 @@ export async function updateApp(sql: Sql, id: string, input: AppInput, sourceIds
   await sql.begin(async (tx) => {
     await tx`
       update relay.apps set name = ${app.name}, url = ${app.url}, timeout_ms = ${app.timeoutMs},
-             max_concurrency = ${app.maxConcurrency} where id = ${id}`;
+             max_concurrency = ${app.maxConcurrency},
+             -- A down app may have just been fixed here, so try it now.
+             next_probe_at = case when state = 'down' then now() else next_probe_at end
+       where id = ${id}`;
     await tx`delete from relay.routes where app_id = ${id}`;
     for (const source of sourceIds) await tx`insert into relay.routes (source_id, app_id) values (${source}, ${id})`;
   });
@@ -68,6 +71,8 @@ export async function updateApp(sql: Sql, id: string, input: AppInput, sourceIds
 /** Holds everything for an app, for example while it is being worked on. */
 export async function pauseApp(sql: Sql, id: string) {
   await sql`update relay.apps set state = 'paused', state_since = now() where id = ${id}`;
+  // She knows about it now, and nothing will be sent until she resumes it.
+  await sql`update relay.alerts set resolved_at = now() where kind = 'app_down' and target_id = ${id} and resolved_at is null`;
 }
 
 /** Sends to the app again from now, whether it was paused or marked down. */

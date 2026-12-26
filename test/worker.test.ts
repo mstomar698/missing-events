@@ -4,7 +4,7 @@ import { ingest } from "../lib/ingest.ts";
 import { clearEvents } from "../lib/bench.ts";
 import { replay } from "../lib/replay.ts";
 import { sign } from "../lib/sign.ts";
-import { addApp as createApp, InputError, pauseApp, resumeApp } from "../lib/manage.ts";
+import { addApp as createApp, InputError, pauseApp, resumeApp, updateApp } from "../lib/manage.ts";
 import { claim, finish, runWorker } from "../lib/worker.ts";
 import { addApp, pause, receiver } from "./receiver.ts";
 import { addSource, freshDatabase, stripeRequest } from "./setup.ts";
@@ -395,5 +395,21 @@ describe("one app's lane failing", () => {
 
     expect((await deliveries(healthy.id))[0].status).toBe("delivered");
     expect((await deliveries(broken.id))[0].status).toBe("pending");
+  });
+});
+
+describe("changing a down app's address", () => {
+  it("tries the new one straight away", async () => {
+    const { id } = await app(() => 503);
+    for (const n of [1, 2, 3]) await post(`evt_${n}`);
+    await runWorker(sql);
+    expect(await stateOf(id)).toBe("down");
+    const fixed = await receiver();
+    open.push(fixed);
+
+    await updateApp(sql, id, { name: "orders", url: fixed.url, timeoutS: 2, maxConcurrency: 4 }, [source]);
+    await runWorker(sql);
+
+    expect(await stateOf(id)).toBe("up");
   });
 });

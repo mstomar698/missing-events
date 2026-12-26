@@ -22,7 +22,11 @@ export async function createApp(form: FormData) {
 }
 
 export async function saveApp(form: FormData) {
-  await act("/apps", () => updateApp(db(), String(form.get("id")), fields(form), sources(form)));
+  await act("/apps", async () => {
+    const sql = db();
+    await updateApp(sql, String(form.get("id")), fields(form), sources(form));
+    after(() => runWorker(sql));
+  });
 }
 
 export async function pause(form: FormData) {

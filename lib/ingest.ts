@@ -4,7 +4,9 @@ import { describe } from "./subject.ts";
 import { type Headers, type SourceKind, verify } from "./verify.ts";
 
 export const MAX_BODY_BYTES = 4_000_000;
-const MAX_HELD_PER_SOURCE = 200;
+// Anyone can post to a URL, so what is set aside is capped by count and size.
+const MAX_HELD_PER_SOURCE = 2000;
+const MAX_HELD_BYTES_PER_SOURCE = 20_000_000;
 /** This many failures in an hour are worth a message even if good requests still arrive. */
 const HELD_WORTH_AN_ALERT = 5;
 
@@ -54,13 +56,18 @@ export async function ingest(sql: Sql, sourceId: string, headers: Headers, body:
     return event;
   });
 
-  // Outside the transaction so a burst does not queue on this one row.
-  await sql`update relay.sources set last_received_at = now() where id = ${source.id}`;
-  await sql`
-    update relay.alerts set resolved_at = now()
-     where kind = 'source_quiet' and target_id = ${source.id} and resolved_at is null`;
+  // The event is stored, so nothing from here on may turn the answer into an error.
+  await heard(sql, source.id).catch((error) => console.error("source not updated", source.id, error));
 
   return { status: 200, outcome: result.repeated ? "repeat" : "accepted", eventId: result.id };
+}
+
+/** Outside the transaction so a burst does not queue on this one row. */
+async function heard(sql: Sql, sourceId: string) {
+  await sql`update relay.sources set last_received_at = now() where id = ${sourceId}`;
+  await sql`
+    update relay.alerts set resolved_at = now()
+     where kind = 'source_quiet' and target_id = ${sourceId} and resolved_at is null`;
 }
 
 /** One delivery for every app this source feeds. */
@@ -88,11 +95,14 @@ async function hold(sql: Sql, source: Source, headers: Headers, body: Buffer, re
          customer, reference, amount_minor, currency)
       values (${id}, ${source.id}, ${d.providerEventId}, ${d.type}, ${tx.json(headers)}, ${body},
               'held', ${reason}, ${d.customer}, ${d.reference}, ${d.amountMinor}, ${d.currency})`;
-    // Anyone can post to a URL, so the pile of unverified requests is capped.
-    await tx`
+    const dropped = await tx`
       delete from relay.events where id in (
-        select id from relay.events where source_id = ${source.id} and status = 'held'
-         order by received_at desc offset ${MAX_HELD_PER_SOURCE})`;
+        select id from (
+          select id, row_number() over newest as n, sum(octet_length(body)) over newest as bytes
+            from relay.events where source_id = ${source.id} and status = 'held'
+          window newest as (order by received_at desc, id)
+        ) held
+        where n > ${MAX_HELD_PER_SOURCE} or bytes > ${MAX_HELD_BYTES_PER_SOURCE})`;
     // Anyone can post junk at an address. She hears about it when nothing from
     // this source is getting through (a wrong secret) or the failures pile up.
     await tx`
@@ -104,6 +114,12 @@ async function hold(sql: Sql, source: Source, headers: Headers, body: Buffer, re
           or (select count(*) from relay.events where source_id = ${source.id} and status = 'held'
                  and received_at > now() - interval '1 hour') >= ${HELD_WORTH_AN_ALERT}
       on conflict (kind, target_id) where resolved_at is null do nothing`;
+    if (dropped.count > 0) {
+      await tx`
+        update relay.alerts set message = message || ' There are too many to keep, so the oldest are being dropped.'
+         where kind = 'bad_signature' and target_id = ${source.id} and resolved_at is null
+           and message not like '%being dropped%'`;
+    }
   });
   return { status: 401, outcome: "held", eventId: id, reason };
 }

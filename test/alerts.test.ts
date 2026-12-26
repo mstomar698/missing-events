@@ -55,12 +55,13 @@ describe("alerts", () => {
       await ingest(sql, source, r.headers, r.body);
     }
     await runWorker(sql);
-    await pauseApp(sql, app);
     await sql`update relay.outages set started_at = now() - interval '1 hour'`;
+    await updateAlerts(sql);
+    await pauseApp(sql, app);
 
     await updateAlerts(sql);
 
-    expect(await sql`select 1 from relay.alerts where kind = 'app_down'`).toHaveLength(0);
+    expect(await sql`select 1 from relay.alerts where kind = 'app_down' and resolved_at is null`).toHaveLength(0);
     expect(await workDue()).toBe(false);
     await server.close();
   });

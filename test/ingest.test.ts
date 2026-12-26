@@ -104,6 +104,43 @@ describe("ingest", () => {
     expect(stored).toMatchObject({ customer: "a@example.com", amount_minor: null });
   });
 
+  it("keeps set-aside requests up to a limit, and says when the oldest are dropped", async () => {
+    const source = await addSource(sql);
+    await sql`
+      insert into relay.events (id, source_id, headers, body, status, received_at)
+      select ${source} || n, ${source}, '{}', ''::bytea, 'held', now() - make_interval(secs => 3000 - n)
+        from generate_series(1, 2000) n`;
+    const bad = stripeRequest("evt_over", "not-the-secret");
+
+    await ingest(sql, source, bad.headers, bad.body);
+
+    expect(await count(source, "held")).toBe(2000);
+    expect(await sql`select 1 from relay.events where id = ${`${source}1`}`).toHaveLength(0);
+    const [alert] = await sql`select message from relay.alerts where target_id = ${source}`;
+    expect(alert.message).toContain("dropped");
+  });
+
+  it("limits set-aside requests by size too", async () => {
+    const source = await addSource(sql);
+    const body = Buffer.alloc(3_900_000, 1);
+    for (let n = 0; n < 6; n++) await ingest(sql, source, {}, body);
+    expect(await count(source, "held")).toBe(5);
+  });
+
+  it("still answers 200 if something fails after the event is stored", async () => {
+    const source = await addSource(sql);
+    await withApp(source);
+    await sql.unsafe(`
+      create or replace function relay.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$;
+      create trigger boom before update on relay.sources for each row execute function relay.boom();`);
+    const { headers, body } = stripeRequest("evt_after");
+
+    const result = await ingest(sql, source, headers, body);
+    await sql.unsafe("drop trigger boom on relay.sources");
+
+    expect(result).toMatchObject({ status: 200, outcome: "accepted" });
+  });
+
   it("sets a badly signed request aside, and a forged one cannot shadow the real event", async () => {
     const source = await addSource(sql);
     await withApp(source);
