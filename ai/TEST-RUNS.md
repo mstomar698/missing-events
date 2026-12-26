@@ -92,7 +92,7 @@ deploy and is **not live**.
 
 ## Not yet checked
 
-- Brief test 4, using the product with no instructions on a laptop and a phone,
-  needs a person.
+- Nothing by Claude for brief test 4, using the product with no instructions.
+  Mayank reports doing it and recording it whole in the demo video (2026-12-26).
 - A burst larger than 100.
 - Behaviour over several days (scheduler, database pausing, free plan limits).

@@ -144,3 +144,9 @@ The last one came with a screenshot of an event held for a down app and labelled
 > ok all fixes done or anything still left?
 
 > ok I am starting demo recording for this project, please dont depoy anything you can validate the stuff as you see fit later for now check the code and see if we missed anything then wrap up thanks
+
+### 14. 2026-12-26, with the demo video recorded
+
+> https://www.loom.com/share/5cf5519c96914d32bd2c79f6deaee238 demo video, give me commadn so i can get upload this sesison to paxel, also do a qucik sacn on the ai fodler for any env and external project if it is tehre rmeove ti befor e i amke the repo public. Using it without instructions                                                   │ Not checked; needs a person is tchecked i just reported and recored it whole.
+
+> the command?
