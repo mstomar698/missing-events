@@ -21,7 +21,9 @@ export async function updateAlerts(sql: Sql): Promise<void> {
   await sql`
     insert into relay.alerts (kind, target_id, message)
     select 'needs_you', a.id,
-           a.name || ' keeps failing ' || count(*) || ' event(s). Retries are used up. Fix the cause, then send them again.'
+           count(*) || case when count(*) = 1 then ' delivery' else ' deliveries' end || ' to ' || a.name
+             || ' gave up after all ' || case when count(*) = 1 then 'its' else 'their' end || ' retries. Fix the cause, then send '
+             || case when count(*) = 1 then 'it' else 'them' end || ' again.'
       from relay.deliveries d join relay.apps a on a.id = d.app_id
      where d.status = 'failed'
      group by a.id, a.name

@@ -46,6 +46,25 @@ describe("alerts", () => {
     await hook.close();
   });
 
+  it("says how many deliveries to which app gave up, without blaming the app for failing", async () => {
+    const source = await addSource(sql);
+    const app = await addApp(sql, source, "https://example.com/hook");
+    const [{ name }] = await sql`select name from relay.apps where id = ${app}`;
+    for (const n of [1, 2]) {
+      const r = stripeRequest(`evt_gave_up_${n}`);
+      await ingest(sql, source, r.headers, r.body);
+    }
+    const message = async () => (await sql`select message from relay.alerts where kind = 'needs_you'`)[0].message;
+
+    await sql`update relay.deliveries set status = 'failed' where id = (select min(id) from relay.deliveries)`;
+    await updateAlerts(sql);
+    expect(await message()).toBe(`1 delivery to ${name} gave up after all its retries. Fix the cause, then send it again.`);
+
+    await sql`update relay.deliveries set status = 'failed'`;
+    await updateAlerts(sql);
+    expect(await message()).toBe(`2 deliveries to ${name} gave up after all their retries. Fix the cause, then send them again.`);
+  });
+
   it("does not alert that a paused app is down", async () => {
     const source = await addSource(sql);
     const server = await receiver(() => 503);
