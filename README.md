@@ -7,7 +7,8 @@ says which customers an outage touched.
 Live: <https://missing-events.vercel.app> (the demo password is sent separately).
 
 See [PRODUCT.md](PRODUCT.md) for what it is for and
-[ARCHITECTURE.md](ARCHITECTURE.md) for how it works.
+[ARCHITECTURE.md](ARCHITECTURE.md) for how it works, with the detail in
+[docs/](docs/).
 
 ## Try it without a server
 
