@@ -62,6 +62,20 @@ in, 100 events from **Try it**, a repeat, a tampered request, an outage and its
 recovery, add, pause and resume an app, add a source, send an outage again. No
 sideways scrolling at 390 px on any screen.
 
+## After the review fixes (2026-12-26)
+
+Migration `0004` applied, then deployed. `npm test`: 52 of 52.
+
+| Check | Result |
+|---|---|
+| `npm run scenarios`, all eleven checks | Pass (100 accepted in 9.1 s, 200 of 200 delivered) |
+| 100 at the same moment, three runs | 100 of 100 accepted each time, 95th percentile 0.7 to 1.4 s; 200 of 200 delivered 2.4, 1.5 and 1.5 s after the first arrived, none sent twice. Before: about 15 s |
+| The new transaction opening, through Supabase's pooler | Pass; its limits do not leak outside the transaction |
+| Both browser walkthroughs | Pass. The only console error is the deliberately tampered request's 401 |
+| New, by headless browser: two events to a source with no app, send one from its page, attach the app and send the other from Apps | Pass; no sideways scrolling at 390 px |
+
+The test source and app made for these checks were deleted by SQL afterwards.
+
 ## Not yet checked
 
 - Brief test 4, using the product with no instructions on a laptop and a phone,

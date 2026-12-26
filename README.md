@@ -80,6 +80,9 @@ Results from the deployed app, including a failed run, are in
 - Payloads of delivered events are removed after 14 days, and those events can
   no longer be sent again.
 - One demo login. No rate limit on ingest.
+- Set-aside (badly signed) requests are kept up to 2,000 or 20 MB per source;
+  beyond that the oldest are dropped, and the alert says so.
+- A browser tab left open re-reads every 30 s after five idle minutes.
 - Apps and sources cannot be deleted from the interface, and sources cannot be
   renamed.
 - Alerts have not been tried against a real Slack or Discord channel.
