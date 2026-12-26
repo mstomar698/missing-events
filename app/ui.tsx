@@ -1,21 +1,15 @@
 import Link from "next/link";
 import type { DeliveryStatus, EventRow, OutageRow } from "@/lib/queries";
+import { deliveryWord } from "@/lib/words";
 import { LocalTime } from "./local-time";
-
-const DELIVERY_WORDS: Record<DeliveryStatus, string> = {
-  pending: "Waiting",
-  sending: "Sending",
-  delivered: "Delivered",
-  failed: "Gave up",
-};
 
 export function Badge({ tone, children }: { tone: "good" | "bad" | "wait" | "plain"; children: React.ReactNode }) {
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-export function DeliveryBadge({ status }: { status: DeliveryStatus }) {
+export function DeliveryBadge({ status, retrying }: { status: DeliveryStatus; retrying?: boolean }) {
   const tone = status === "delivered" ? "good" : status === "failed" ? "bad" : "wait";
-  return <Badge tone={tone}>{DELIVERY_WORDS[status]}</Badge>;
+  return <Badge tone={tone}>{deliveryWord(status, retrying)}</Badge>;
 }
 
 export function AppState({ state }: { state: "up" | "down" | "paused" }) {
@@ -145,7 +139,7 @@ export function Ledger({ events, apps, select }: { events: EventRow[]; apps: Arr
                 apps.map((a) => {
                   const delivery = e.deliveries.find((d) => d.appId === a.id);
                   return delivery ? (
-                    <td key={a.id} data-label={a.name}><DeliveryBadge status={delivery.status} /></td>
+                    <td key={a.id} data-label={a.name}><DeliveryBadge status={delivery.status} retrying={delivery.retrying} /></td>
                   ) : (
                     <td key={a.id} data-label={a.name} className="muted">
                       –<span className="sr">Not sent to this app</span>

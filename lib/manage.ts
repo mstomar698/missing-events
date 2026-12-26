@@ -80,7 +80,7 @@ export async function resumeApp(sql: Sql, id: string) {
   await sql.begin(async (tx) => {
     await tx`update relay.apps set state = 'up', state_since = now(), probe_count = 0, next_probe_at = null where id = ${id}`;
     await tx`update relay.outages set ended_at = now() where app_id = ${id} and ended_at is null`;
-    await tx`update relay.deliveries set next_attempt_at = now() where app_id = ${id} and status = 'pending'`;
+    await tx`update relay.deliveries set next_attempt_at = now(), failing_since = null where app_id = ${id} and status = 'pending'`;
     await tx`update relay.alerts set resolved_at = now() where kind = 'app_down' and target_id = ${id} and resolved_at is null`;
   });
 }

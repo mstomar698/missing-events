@@ -83,7 +83,7 @@ export async function replay(sql: Sql, target: Target): Promise<number> {
        order by id for no key update`;
     const result = await tx`
       update relay.deliveries set status = 'pending', tries = 0, next_trigger = 'replay', next_attempt_at = now(),
-             delivered_at = null, failed_at = null
+             delivered_at = null, failed_at = null, failing_since = null
        where id in (${selection(tx, target)}) and status <> 'sending'`;
     const missing = unsent(tx, target);
     if (!missing) return result.count;

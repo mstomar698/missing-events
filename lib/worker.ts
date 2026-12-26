@@ -124,7 +124,7 @@ async function recordSuccess(sql: Sql, claimed: Done, result: Result): Promise<b
   const recorded = await sql`
     with done as (
       update relay.deliveries
-         set status = 'delivered', delivered_at = now(), failed_at = null,
+         set status = 'delivered', delivered_at = now(), failed_at = null, failing_since = null,
              lease_token = null, lease_until = null, next_trigger = 'auto'
        where id = ${claimed.deliveryId} and lease_token = ${claimed.token}
          and exists (select 1 from relay.apps where id = ${claimed.appId} and state <> 'down')
@@ -162,11 +162,16 @@ export async function finish(sql: Sql, claimed: Done, result: Result): Promise<v
 
     if (result.outcome === "ok") {
       await tx`
-        update relay.deliveries set status = 'delivered', delivered_at = now(), failed_at = null, ${release}
+        update relay.deliveries set status = 'delivered', delivered_at = now(), failed_at = null, failing_since = null, ${release}
          where id = ${claimed.deliveryId}`;
       if (app.state === "down") await markUp(tx, claimed.appId);
       return;
     }
+
+    // The first failure of a run is kept, so it can be told how long this has gone on.
+    await tx`
+      update relay.deliveries set failing_since = coalesce(failing_since, last_attempt_at)
+       where id = ${claimed.deliveryId}`;
 
     if (app.state === "down") {
       // The app is known to be down, so nothing uses up a retry.
@@ -284,7 +289,7 @@ async function markUp(tx: Tx, appId: string) {
   // Includes events that arrived while the outage was being detected.
   if (outage) await include(tx, appId, outage.id);
   await tx`
-    update relay.deliveries d set next_attempt_at = e.received_at
+    update relay.deliveries d set next_attempt_at = e.received_at, failing_since = null
       from relay.events e
      where e.id = d.event_id and d.app_id = ${appId} and d.status = 'pending'`;
   await tx`
