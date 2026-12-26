@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Sql } from "../lib/db.ts";
 import { ingest } from "../lib/ingest.ts";
+import { clearEvents } from "../lib/bench.ts";
+import { replay } from "../lib/replay.ts";
 import { sign } from "../lib/sign.ts";
 import { addApp as createApp, InputError, pauseApp, resumeApp } from "../lib/manage.ts";
 import { claim, finish, runWorker } from "../lib/worker.ts";
@@ -287,5 +289,23 @@ describe("alerts", () => {
     expect(inbox.seen).toHaveLength(1);
     expect(JSON.parse(inbox.seen[0].body.toString()).text).toContain("is not accepting events");
     await sql`update relay.settings set alert_webhook_url = null`;
+  });
+});
+
+describe("clearing and replaying while results come in", () => {
+  it("does not deadlock with a worker that is recording answers", async () => {
+    for (let round = 0; round < 15; round++) {
+      await sql`truncate relay.sources, relay.apps, relay.alerts cascade`;
+      source = await addSource(sql);
+      const { id } = await app();
+      for (const n of [1, 2, 3, 4]) await post(`evt_${round}_${n}`);
+      const claimed = await claim(sql, id);
+      const answer = { outcome: "unavailable" as const, statusCode: 500, error: null, responseBody: null, durationMs: 1 };
+
+      await Promise.all([
+        ...claimed.map((c) => finish(sql, c, answer)),
+        round % 2 ? clearEvents(sql) : replay(sql, { filter: {} }),
+      ]);
+    }
   });
 });

@@ -41,6 +41,8 @@ export async function countRecorded(sql: Sql, eventIds: string[]) {
 /** Removes all events and their history. Apps and sources stay. */
 export async function clearEvents(sql: Sql) {
   await sql.begin(async (tx) => {
+    // Apps first, the order the worker locks in, so the two cannot deadlock.
+    await tx`select 1 from relay.apps order by id for no key update`;
     await tx`delete from relay.alerts`;
     await tx`delete from relay.outages`;
     await tx`delete from relay.events`;

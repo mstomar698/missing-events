@@ -44,9 +44,16 @@ export async function countReplay(sql: Sql, target: Target): Promise<number> {
  * not change, so an app that already handled one can ignore it.
  */
 export async function replay(sql: Sql, target: Target): Promise<number> {
-  const result = await sql`
-    update relay.deliveries set status = 'pending', tries = 0, next_trigger = 'replay', next_attempt_at = now(),
-           delivered_at = null, failed_at = null
-     where id in (${selection(sql, target)}) and status <> 'sending'`;
-  return result.count;
+  return sql.begin(async (tx) => {
+    // Apps first, the order the worker locks in, so the two cannot deadlock.
+    await tx`
+      select 1 from relay.apps
+       where id in (select app_id from relay.deliveries where id in (${selection(tx, target)}))
+       order by id for no key update`;
+    const result = await tx`
+      update relay.deliveries set status = 'pending', tries = 0, next_trigger = 'replay', next_attempt_at = now(),
+             delivered_at = null, failed_at = null
+       where id in (${selection(tx, target)}) and status <> 'sending'`;
+    return result.count;
+  });
 }
