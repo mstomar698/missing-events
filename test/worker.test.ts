@@ -379,3 +379,21 @@ describe("events that always fail", () => {
     expect(await stateOf(id)).toBe("down");
   });
 });
+
+describe("one app's lane failing", () => {
+  it("does not stop the other apps", async () => {
+    const broken = await app();
+    const healthy = await app();
+    await post("evt_1");
+    await sql.unsafe(`
+      create or replace function relay.boom() returns trigger language plpgsql as $$ begin raise exception 'boom'; end $$;
+      create trigger boom before update on relay.deliveries for each row
+        when (new.app_id = '${broken.id}') execute function relay.boom();`);
+
+    await runWorker(sql);
+    await sql.unsafe("drop trigger boom on relay.deliveries");
+
+    expect((await deliveries(healthy.id))[0].status).toBe("delivered");
+    expect((await deliveries(broken.id))[0].status).toBe("pending");
+  });
+});

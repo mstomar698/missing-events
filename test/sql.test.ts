@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Sql } from "../lib/db.ts";
+import { connect, type Sql } from "../lib/db.ts";
 import { freshDatabase } from "./setup.ts";
 
 let sql: Sql;
@@ -30,5 +30,18 @@ describe("the query helper", () => {
 
     await expect(failing).rejects.toThrow("stop");
     expect(await sql`select 1 from relay.demo_receivers where id = 'gone'`).toHaveLength(0);
+  });
+});
+
+describe("a transaction", () => {
+  it("cannot sit idle or wait for a lock for ever", async () => {
+    const sql = connect(process.env.TEST_DATABASE_URL, 1);
+    const limits = await sql.begin(async (tx) => {
+      const [{ idle }] = await tx`select current_setting('idle_in_transaction_session_timeout') as idle`;
+      const [{ lock }] = await tx`select current_setting('lock_timeout') as lock`;
+      return { idle, lock };
+    });
+    await sql.end();
+    expect(limits).toEqual({ idle: "15s", lock: "10s" });
   });
 });

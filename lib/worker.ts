@@ -338,10 +338,18 @@ async function drain(sql: Sql, app: { id: string; timeout_ms: number }, deadline
   let sent = 0;
   for (;;) {
     const inTime = Date.now() + app.timeout_ms < deadline;
-    for (const claimed of inTime ? await claim(sql, app.id) : []) {
+    // A failed claim must not abandon sends already under way.
+    const claims = inTime
+      ? await claim(sql, app.id).catch((error) => {
+          console.error("could not take deliveries for", app.id, error);
+          return [];
+        })
+      : [];
+    for (const claimed of claims) {
       sent++;
       const task: Promise<void> = send(claimed)
-        .then((result) => finish(sql, claimed, result))
+        // Recording twice is harmless, and a success left unrecorded is sent again.
+        .then((result) => finish(sql, claimed, result).catch(() => finish(sql, claimed, result)))
         // A failure here leaves the lease to expire, and the delivery is retried.
         .catch((error) => console.error("delivery not recorded", claimed.deliveryId, error))
         .finally(() => running.delete(task));
@@ -360,7 +368,7 @@ export async function runWorker(sql: Sql, { budgetMs = 50_000, alerts = false }:
   await reclaimExpired(sql);
   // Beside the sends as well as after them: a slow app must not delay an alert,
   // and a slow alert webhook must not delay an app.
-  const early = alerts ? updateAlerts(sql) : undefined;
+  const early = alerts ? updateAlerts(sql).catch((error) => console.error("alerts not refreshed", error)) : undefined;
 
   const apps = await sql<{ id: string; timeout_ms: number }[]>`
     select id, timeout_ms from relay.apps a

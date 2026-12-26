@@ -88,7 +88,11 @@ export function createSql(pool: pg.Pool): Sql {
     const tx = build((text, values) => client.query(text, values), begin, async () => {});
     let broken: Error | undefined;
     try {
-      await client.query("begin");
+      // One message, so the limits cost no extra round trip. An instance that
+      // stalls here loses its transaction instead of holding its locks.
+      await client.query(
+        "begin; set local idle_in_transaction_session_timeout = '15s'; set local lock_timeout = '10s'",
+      );
       const result = await work(tx);
       await client.query("commit");
       return result;
