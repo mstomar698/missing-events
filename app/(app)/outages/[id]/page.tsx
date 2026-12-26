@@ -61,7 +61,7 @@ export default async function OutagePage({
         {customers.length} {customers.length === 1 ? "customer" : "customers"} affected
       </h1>
       <p className="muted">
-        {report.appName} {report.endedAt ? "was" : "is"} down from <Time at={report.startedAt} />
+        {report.appName} {report.endedAt ? "was down" : report.appState === "paused" ? "is paused after failing, down" : "is down"} from <Time at={report.startedAt} />
         {report.endedAt ? <> to <Time at={report.endedAt} />, {lasted(report.startedAt, report.endedAt)}.</> : <>, {lasted(report.startedAt, null)} so far.</>}{" "}
         Reason: {report.reason.replace(/\.$/, "")}.
       </p>
