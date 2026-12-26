@@ -64,6 +64,10 @@ export default async function TryPage({ searchParams }: { searchParams: Promise<
         while the other app carries on. Set it back to succeed: the next test send, within a minute, finds it and the
         backlog goes out. The <Link href="/">overview</Link> and <Link href="/outages">outages</Link> show it as it happens.
       </p>
+      <p>
+        Refusing with 422 is different: the app is answering, so it is not marked down. Each event is retried on its own, the
+        app shows as retrying, and after half a minute an alert says so.
+      </p>
       <details>
         <summary>Start over</summary>
         <p>Deletes every event, outage and alert. Sources and apps stay.</p>

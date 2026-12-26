@@ -1,7 +1,7 @@
 import type { Sql } from "./db.ts";
 
-export type Mode = "ok" | "fail" | "slow";
-export const MODES: Record<Mode, string> = { ok: "Succeed", fail: "Fail with 500", slow: "Too slow" };
+export type Mode = "ok" | "fail" | "reject" | "slow";
+export const MODES: Record<Mode, string> = { ok: "Succeed", fail: "Fail with 500", reject: "Refuse with 422", slow: "Too slow" };
 
 export type Receiver = {
   id: string;

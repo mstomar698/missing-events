@@ -22,6 +22,11 @@ describe("built-in receiver", () => {
     expect(await receive(sql, "orders", signatureHeaders("whsec_b3RoZXI=", "evt_1", body), body)).toBe(401);
   });
 
+  it("refuses one event at a time on request, as an app that dislikes the data would", async () => {
+    await sql`update relay.demo_receivers set mode = 'reject'`;
+    expect(await receive(sql, "orders", signatureHeaders(secret, "evt_3", body), body)).toBe(422);
+  });
+
   it("fails on request", async () => {
     await sql`update relay.demo_receivers set mode = 'fail'`;
     expect(await receive(sql, "orders", signatureHeaders(secret, "evt_2", body), body)).toBe(500);
