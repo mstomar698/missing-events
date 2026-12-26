@@ -57,7 +57,11 @@ input[type="checkbox"] { width: 1rem; height: 1rem; margin: 0; accent-color: var
 .login label { margin-bottom: -0.55rem; }
 .actions .filters { margin: 0; }
 .stack label.check { flex-direction: row; align-items: center; gap: 0.5rem; font-weight: 400; font-size: 0.875rem; }
-fieldset { border: 1px solid var(--line); border-radius: 6px; min-width: 14rem; }
+fieldset { border: 1px solid var(--line); border-radius: 6px; min-width: min(14rem, 100%); }
+/* A list or a box labelled with a long name must not be wider than the page. */
+select { max-width: 100%; }
+.filters label, .field { min-width: 0; max-width: 100%; }
+label.check { overflow-wrap: anywhere; }
 legend { font-weight: 500; font-size: 0.8125rem; }
 summary { cursor: pointer; padding: 0.25rem 0; font-weight: 500; color: var(--accent); }
 
@@ -175,7 +179,7 @@ details.more summary { font-weight: 400; font-size: 0.8125rem; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) 17rem; gap: 2rem; align-items: start; }
 .split > div > h2:first-child { margin-top: 1.25rem; }
 .facts { margin: 1.25rem 0 0; padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--wash); }
-.facts dt { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.facts dt { color: var(--muted); font-size: 0.75rem; font-weight: 600; overflow-wrap: anywhere; }
 .facts dd { margin: 0 0 0.8rem; overflow-wrap: anywhere; }
 .facts dd:last-child { margin: 0; }
 .attempts { margin: 0.75rem 0 0; padding: 0; list-style: none; }
