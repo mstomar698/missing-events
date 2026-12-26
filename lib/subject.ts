@@ -13,14 +13,19 @@ export type Described = Subject & { providerEventId: string | null; type: string
 type Json = Record<string, unknown>;
 
 const obj = (v: unknown): Json => (v && typeof v === "object" && !Array.isArray(v) ? (v as Json) : {});
-const str = (v: unknown): string | null =>
-  typeof v === "string" && v ? v.slice(0, 200) : typeof v === "number" ? String(v) : null;
-const int = (v: unknown): number | null => (Number.isInteger(v) ? (v as number) : null);
+// These fields are only for display, so an odd value is cleaned or left out.
+// It must never be the reason an event cannot be stored.
+const str = (v: unknown): string | null => {
+  if (typeof v === "number") return String(v);
+  // Postgres text cannot hold a zero byte.
+  return typeof v === "string" ? v.replaceAll("\0", "").slice(0, 200) || null : null;
+};
+const int = (v: unknown): number | null => (Number.isSafeInteger(v) ? (v as number) : null);
 
 /** Shopify sends money as a decimal string such as "59.90". */
 const decimal = (v: unknown): number | null => {
   const n = typeof v === "string" ? Number(v) : NaN;
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
+  return int(Math.round(n * 100));
 };
 
 export function describe(kind: SourceKind, headers: Headers, body: Buffer, idHeader: string | null): Described {
@@ -55,8 +60,8 @@ export function describe(kind: SourceKind, headers: Headers, body: Buffer, idHea
   if (kind === "shopify") {
     const customer = obj(payload.customer);
     return {
-      providerEventId: headers["x-shopify-webhook-id"] ?? null,
-      type: headers["x-shopify-topic"] ?? null,
+      providerEventId: str(headers["x-shopify-webhook-id"]),
+      type: str(headers["x-shopify-topic"]),
       customer: str(payload.email) ?? str(customer.email) ?? str(payload.contact_email),
       reference: str(payload.name) ?? str(payload.order_number) ?? str(payload.id),
       amountMinor: decimal(payload.total_price),
@@ -64,18 +69,18 @@ export function describe(kind: SourceKind, headers: Headers, body: Buffer, idHea
     };
   }
   if (kind === "github") {
-    const event = headers["x-github-event"] ?? null;
+    const event = str(headers["x-github-event"]);
     const action = str(payload.action);
     return {
       ...none,
-      providerEventId: headers["x-github-delivery"] ?? null,
+      providerEventId: str(headers["x-github-delivery"]),
       type: event && action ? `${event}.${action}` : event,
       reference: str(obj(payload.repository).full_name),
     };
   }
   return {
     ...none,
-    providerEventId: idHeader ? (headers[idHeader.toLowerCase()] ?? null) : null,
+    providerEventId: idHeader ? str(headers[idHeader.toLowerCase()]) : null,
     type: str(payload.type) ?? str(payload.event),
     customer: str(payload.email) ?? str(obj(payload.customer).email),
     reference: str(payload.reference) ?? str(payload.order_id),

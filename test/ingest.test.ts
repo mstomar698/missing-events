@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Sql } from "../lib/db.ts";
 import { ingest, releaseHeld } from "../lib/ingest.ts";
-import { verify } from "../lib/verify.ts";
+import { hmac, verify } from "../lib/verify.ts";
 import { addSource, freshDatabase, stripeRequest } from "./setup.ts";
 
 let sql: Sql;
@@ -83,6 +83,25 @@ describe("ingest", () => {
     expect(await count(source, "accepted")).toBe(5);
     const [{ n }] = await sql`select count(*)::int as n from relay.deliveries where app_id = ${app}`;
     expect(n).toBe(5);
+  });
+
+  it("stores an event whose values the database could not hold as they are", async () => {
+    const source = await addSource(sql);
+    await withApp(source);
+    const body = Buffer.from(
+      JSON.stringify({
+        id: "evt_odd\u0000id",
+        type: "charge\u0000.succeeded",
+        data: { object: { id: "ch_1", amount: 1e300, currency: "usd", receipt_email: "a\u0000@example.com" } },
+      }),
+    );
+    const t = Math.floor(Date.now() / 1000);
+    const headers = { "stripe-signature": `t=${t},v1=${hmac("whsec_test", `${t}.${body}`, "hex")}` };
+
+    expect(await ingest(sql, source, headers, body)).toMatchObject({ status: 200, outcome: "accepted" });
+    const [stored] = await sql`select body, customer, amount_minor from relay.events where source_id = ${source}`;
+    expect(stored.body.equals(body)).toBe(true);
+    expect(stored).toMatchObject({ customer: "a@example.com", amount_minor: null });
   });
 
   it("sets a badly signed request aside, and a forged one cannot shadow the real event", async () => {
