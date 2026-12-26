@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { DeliveryStatus, EventRow, OutageRow } from "@/lib/queries";
-import { deliveryWord } from "@/lib/words";
+import { appWord, deliveryWord } from "@/lib/words";
 import { LocalTime } from "./local-time";
 
 export function Badge({ tone, children }: { tone: "good" | "bad" | "wait" | "plain"; children: React.ReactNode }) {
@@ -12,10 +12,9 @@ export function DeliveryBadge({ status, retrying }: { status: DeliveryStatus; re
   return <Badge tone={tone}>{deliveryWord(status, retrying)}</Badge>;
 }
 
-export function AppState({ state }: { state: "up" | "down" | "paused" }) {
-  if (state === "up") return <Badge tone="good">Receiving</Badge>;
-  if (state === "down") return <Badge tone="bad">Down, events held</Badge>;
-  return <Badge tone="wait">Paused</Badge>;
+export function AppState({ state, retrying }: { state: "up" | "down" | "paused"; retrying: number }) {
+  const { word, tone } = appWord(state, retrying);
+  return <Badge tone={tone}>{word}</Badge>;
 }
 
 export const Time = ({ at }: { at: Date | string }) => <LocalTime iso={new Date(at).toISOString()} />;

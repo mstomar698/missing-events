@@ -2,9 +2,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { Sql } from "../lib/db.ts";
 import { ingest } from "../lib/ingest.ts";
 import { resumeApp, pauseApp } from "../lib/manage.ts";
-import { eventDetail, listEvents } from "../lib/queries.ts";
+import { eventDetail, listApps, listEvents } from "../lib/queries.ts";
 import { replay } from "../lib/replay.ts";
-import { deliveryWord } from "../lib/words.ts";
+import { appWord, deliveryWord } from "../lib/words.ts";
 import { runWorker } from "../lib/worker.ts";
 import { addApp, receiver } from "./receiver.ts";
 import { addSource, freshDatabase, stripeRequest } from "./setup.ts";
@@ -91,5 +91,22 @@ describe("a delivery that has failed", () => {
     expect(deliveryWord("sending", true)).toBe("Sending");
     expect(deliveryWord("failed", true)).toBe("Gave up");
     expect(deliveryWord("delivered", false)).toBe("Delivered");
+  });
+});
+
+describe("an app that is up but failing", () => {
+  it("is counted, so it is not shown as healthy", async () => {
+    status = 422;
+    await addApp(sql, source, server.url);
+    for (const n of [1, 2, 3, 4, 5, 6]) await post(`evt_${n}`);
+    expect((await listApps(sql))[0]).toMatchObject({ state: "up", waiting: 6, retrying: 0 });
+
+    await runWorker(sql);
+
+    expect((await listApps(sql))[0]).toMatchObject({ state: "up", waiting: 6, retrying: 6 });
+    expect(appWord("up", 6)).toEqual({ word: "Retrying, 6 failed", tone: "wait" });
+    expect(appWord("up", 0)).toEqual({ word: "Receiving", tone: "good" });
+    expect(appWord("down", 6)).toEqual({ word: "Down, events held", tone: "bad" });
+    expect(appWord("paused", 6)).toEqual({ word: "Paused", tone: "wait" });
   });
 });

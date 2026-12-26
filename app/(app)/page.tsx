@@ -82,7 +82,7 @@ export default async function Overview() {
               {apps.map((a) => (
                 <tr key={a.id}>
                   <td className="main"><Link href={`/events?app=${a.id}`}>{a.name}</Link></td>
-                  <td><AppState state={a.state} /></td>
+                  <td><AppState state={a.state} retrying={a.retrying} /></td>
                   <td className="num" data-label="Delivered">{a.delivered}</td>
                   <td className="num" data-label="Waiting">{a.waiting}</td>
                   <td className="num" data-label="Gave up">{a.failed}</td>

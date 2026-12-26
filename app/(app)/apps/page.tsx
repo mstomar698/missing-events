@@ -75,7 +75,7 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
         <section key={app.id} className="panel">
           <div className="panel-head">
             <h2>{app.name}</h2>
-            <AppState state={app.state} />
+            <AppState state={app.state} retrying={app.retrying} />
           </div>
           <p className="mono">{app.url}</p>
           <p className="muted">{app.delivered} delivered · {app.waiting} waiting · {app.failed} gave up</p>

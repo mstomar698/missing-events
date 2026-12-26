@@ -8,6 +8,7 @@ export type Receiver = {
   name: string;
   mode: Mode;
   appState: "up" | "down" | "paused";
+  retrying: number;
   requests: number;
   accepted: number;
   repeats: number;
@@ -17,13 +18,15 @@ export type Receiver = {
 export async function receivers(sql: Sql) {
   return sql<Receiver[]>`
     select r.id, a.name, r.mode, a.state as "appState",
+           (select count(*)::int from relay.deliveries d
+             where d.app_id = a.id and d.status in ('pending', 'sending') and d.failing_since is not null) as retrying,
            count(g.id)::int as requests,
            count(g.id) filter (where g.answered = 200)::int as accepted,
            (count(g.id) filter (where g.answered = 200) - count(distinct g.webhook_id) filter (where g.answered = 200))::int as repeats
       from relay.demo_receivers r
       join relay.apps a on a.id = 'app_demo_' || r.id
       left join relay.demo_received g on g.receiver_id = r.id
-     group by r.id, a.name, r.mode, a.state
+     group by r.id, a.id, a.name, r.mode, a.state
      order by a.name`;
 }
 

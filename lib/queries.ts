@@ -12,6 +12,8 @@ export type AppRow = {
   timeoutMs: number;
   maxConcurrency: number;
   waiting: number;
+  /** Of those waiting, the ones that have failed and will be tried again. */
+  retrying: number;
   failed: number;
   delivered: number;
 };
@@ -37,6 +39,7 @@ export async function listApps(sql: Sql) {
     select a.id, a.name, a.url, a.state, a.state_since as "stateSince", a.signing_secret as "signingSecret",
            a.timeout_ms as "timeoutMs", a.max_concurrency as "maxConcurrency",
            count(d.id) filter (where d.status in ('pending', 'sending'))::int as waiting,
+           count(d.id) filter (where d.status in ('pending', 'sending') and d.failing_since is not null)::int as retrying,
            count(d.id) filter (where d.status = 'failed')::int as failed,
            count(d.id) filter (where d.status = 'delivered')::int as delivered
       from relay.apps a left join relay.deliveries d on d.app_id = a.id
