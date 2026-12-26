@@ -113,22 +113,47 @@ export async function claim(sql: Sql, appId: string): Promise<Claim[]> {
 
 type Done = Pick<Claim, "deliveryId" | "appId" | "number" | "trigger" | "token">;
 
+/**
+ * The common case, in one statement and without the app's lock, so successes for
+ * one app do not queue behind each other. Freeing a place cannot break the
+ * concurrency limit. It declines if the app is down, because bringing it back
+ * does need the lock.
+ */
+async function recordSuccess(sql: Sql, claimed: Done, result: Result): Promise<boolean> {
+  const recorded = await sql`
+    with done as (
+      update relay.deliveries
+         set status = 'delivered', delivered_at = now(), failed_at = null,
+             lease_token = null, lease_until = null, next_trigger = 'auto'
+       where id = ${claimed.deliveryId} and lease_token = ${claimed.token}
+         and exists (select 1 from relay.apps where id = ${claimed.appId} and state <> 'down')
+      returning id
+    )
+    update relay.attempts t
+       set finished_at = clock_timestamp(), outcome = 'ok', status_code = ${result.statusCode},
+           response_body = ${result.responseBody}, duration_ms = ${result.durationMs}
+      from done where t.delivery_id = done.id and t.number = ${claimed.number}`;
+  return recorded.count > 0;
+}
+
 /** Records what happened to a send and decides what happens next. */
 export async function finish(sql: Sql, claimed: Done, result: Result): Promise<void> {
+  if (result.outcome === "ok" && (await recordSuccess(sql, claimed, result))) return;
   await sql.begin(async (tx) => {
     // Held until commit, so changes to an app's state happen one at a time.
     const [app] = await tx<{ state: string; probe_count: number; retry_delays_s: number[] }[]>`
       select state, probe_count, retry_delays_s from relay.apps where id = ${claimed.appId} for no key update`;
     if (!app) return;
 
+    // Delivery before attempt, the same order recordSuccess takes them in.
+    const [delivery] = await tx<{ tries: number; lease_token: string | null }[]>`
+      select tries, lease_token from relay.deliveries where id = ${claimed.deliveryId} for update`;
     await tx`
       update relay.attempts
          set finished_at = clock_timestamp(), outcome = ${result.outcome}, status_code = ${result.statusCode},
              error = ${result.error}, response_body = ${result.responseBody}, duration_ms = ${result.durationMs}
-       where delivery_id = ${claimed.deliveryId} and number = ${claimed.number}`;
-
-    const [delivery] = await tx<{ tries: number; lease_token: string | null }[]>`
-      select tries, lease_token from relay.deliveries where id = ${claimed.deliveryId} for update`;
+       where delivery_id = ${claimed.deliveryId} and number = ${claimed.number}
+         ${result.outcome === "unknown" ? tx`and outcome is null` : tx``}`;
     // The lease ran out and someone else owns this delivery now.
     if (!delivery || delivery.lease_token !== claimed.token) return;
 

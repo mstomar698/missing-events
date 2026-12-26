@@ -309,3 +309,34 @@ describe("clearing and replaying while results come in", () => {
     }
   });
 });
+
+describe("recording an answer", () => {
+  const ok = { outcome: "ok" as const, statusCode: 200, error: null, responseBody: "answered 200", durationMs: 1 };
+
+  it("records a success without waiting for the app's lock", async () => {
+    const { id } = await app();
+    await post("evt_1");
+    const [claimed] = await claim(sql, id);
+
+    await sql.begin(async (tx) => {
+      await tx`select 1 from relay.apps where id = ${id} for no key update`;
+      const done = finish(sql, claimed, ok).then(() => "recorded");
+      expect(await Promise.race([done, pause(1000).then(() => "blocked")])).toBe("recorded");
+    });
+
+    expect((await deliveries(id))[0].status).toBe("delivered");
+  });
+
+  it("does not let a late 'outcome unknown' overwrite what the app answered", async () => {
+    const { id } = await app();
+    await post("evt_1");
+    const [claimed] = await claim(sql, id);
+    await finish(sql, claimed, ok);
+
+    await finish(sql, claimed, { ...ok, outcome: "unknown", statusCode: null, error: "The relay stopped." });
+
+    const [attempt] = await sql`select outcome, status_code, error from relay.attempts`;
+    expect(attempt).toEqual({ outcome: "ok", status_code: 200, error: null });
+    expect((await deliveries(id))[0].status).toBe("delivered");
+  });
+});
