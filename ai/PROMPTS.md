@@ -70,3 +70,71 @@ free-text option. The options picked:
 - Build next: all four offered (gap check; processing receipts; real-world
   alerts; managing sources and apps).
 - Hours spent: 5 to 10.
+
+### 11. 2026-12-26, after reviewing the live site
+
+The first lines are Mayank's. The rest is a review from a separate session,
+pasted in.
+
+> <pasted_content id="48e1">
+> I rewrote the PRODUCT.md so refer to that, I left arch as it is as this looks betetr then what i cna come up with.
+> I reviewwed the site manually and found the following issues, make sure you:
+> - Confirm each problem yourself before changing it, and tell me if you disagree.
+> - One commit per fix. For logic changes, write a failing test first.
+>
+> Failing deliveries look healthy (most important)
+> Problem: an app that answers 422 to every event stays on a green "Receiving", and the overview says "6 deliveries are on the way". Nothing alerts until retries run out, about 10 hours on the default schedule. One event sent to an app answering 500 also shows only "Waiting" for about a minute.
+> Where: app/(app)/page.tsx:15-23, DELIVERY_WORDS and AppState in app/ui.tsx, lib/alerts.ts, lib/queries.ts.
+> Want:
+> - A delivery that has failed and will be tried again says "Retrying", not "Waiting".
+> - An app that is up but has failing deliveries shows an amber "Retrying, 6 failed", not green.
+> - The overview headline says deliveries failed and are being retried.
+> - A new alert, one per app, when deliveries have kept failing for longer than that app's alert_after_s. It gives the count, the last answer (such as 422) and that we are still retrying.
+> - It closes when nothing is failing. It must not appear beside "app down" or "retries used up" for the same problem, or for a paused app.
+> Watch out: this needs a new migration. alerts.kind has a check constraint, and relay.work_due() must know about the new alert or the scheduler won't wake up for it.
+> Tests: all 422s alerts once; a failure that recovers before the delay does not alert; the alert closes on recovery; paused and down apps don't get it.
+>
+> Overview order
+> Problem: four big numbers sit above the alert, then a red box and an amber box describe the same outage.
+> Where: app/(app)/page.tsx, from Balance to the banner.
+> Want: what needs Riya comes straight after the headline, in one box per outage with the reason, start time, customers affected and "See who". The numbers go below it.
+>
+> Outage report is hard to read
+> Problem: lib/samples.ts has only 12 customers, so 300 events give each one 20 to 30 order numbers in a block.
+> Where: lib/samples.ts:8, app/(app)/outages/[id]/page.tsx.
+> Want: a few hundred made-up customers, all @example.com, with some repeats. Show the first few orders per customer, then "+ 12 more" that can be opened. Search must still find hidden orders.
+>
+> Apps page never refreshes itself
+> Problem: app/refresh.tsx:22 skips when any input is checked, and the Apps page has source boxes checked by default.
+> Want: skip only when someone is really selecting rows or editing a form. Unsaved edits on the Apps page must not be lost.
+>
+> Long data and small screens
+> - A long customer value pushes the event page sideways at 390px. Wrap long text in the h1 and the facts list.
+> - The "set aside" box on Sources has no padding, because .problems only pads its li items.
+> - A 1.5 MB payload is re-sent every 5 seconds. Show the first part with a way to see it all, and stop refreshing once every delivery is finished.
+> - Moving between pages on a slow connection shows no loading sign. Check whether app/loading.tsx needs to be inside app/(app).
+>
+> Using it without instructions
+> - The empty overview should point to Try it.
+> - After sending one event, Try it should show what happened at each app, with a link to the event.
+>
+> When the fixes are done
+> - Run npm test, typecheck and build, then migrate, deploy and run npm run scenarios on the live site.
+> - Check the live site at 390px and on a laptop: one healthy app with one failing, an app answering 422, an outage and its recovery, and the empty overview.
+> - Add this review to ai/REVIEW.md, saying it came from a separate session, with what was fixed and what wasn't. Update ai/TEST-RUNS.md, docs/ and the README known problems to match.
+> - Finish with a short list: fixed, not fixed and why, and what I need to do.
+>
+>
+> </pasted_content id="48e1">
+
+### 12. 2026-12-26, while those fixes were being made
+
+> This will be last part of this project do this i will do one fianl reveiw then we will wrpa up here.
+> This is enough for time being. make sure to check it overall properly once these fixes are in so i dont get them twice.
+
+> what is the demo password?
+
+> [Image #2] just seen as well, even a held event says waiting when it shodl say otherwise check this and make sure all state are correct
+
+The last one came with a screenshot of an event held for a down app and labelled
+"Waiting".
