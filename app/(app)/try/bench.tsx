@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Sample } from "@/lib/samples";
-import { makeSamples, recorded } from "./actions";
+import { Badge } from "../../ui";
+import { happened, makeSamples, recorded } from "./actions";
 
 type Source = { id: string; name: string };
 type Run = {
@@ -16,6 +17,9 @@ type Run = {
   refused: Array<{ status: number; error: string }>;
   seconds: number | null;
   recorded: number | null;
+  /** When one event was sent: which it became, and what has happened to it. */
+  eventId?: string;
+  at?: Awaited<ReturnType<typeof happened>>;
 };
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -26,10 +30,24 @@ export function Bench({ sources }: { sources: Source[] }) {
   const [run, setRun] = useState<Run | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
+  const latest = useRef(0);
+
+  /** Looks again until every app has answered or is holding the event. */
+  async function follow(run: number, state: Run, eventId: string) {
+    for (let look = 0; look < 30 && latest.current === run; look++) {
+      const at = await happened(eventId);
+      if (latest.current !== run) return;
+      setRun({ ...state, at });
+      if (at.apps.every((a) => a.settled)) break;
+      await pause(1000);
+    }
+    router.refresh();
+  }
 
   async function send(title: string, build: () => Promise<Sample[]>, spacingMs = 0) {
     setBusy(true);
     setFailure("");
+    const number = ++latest.current;
     try {
       const samples = await build();
       const state: Run = { title, total: samples.length, sent: 0, accepted: [], repeats: 0, refused: [], seconds: null, recorded: null };
@@ -41,6 +59,7 @@ export function Bench({ sources }: { sources: Source[] }) {
           try {
             const response = await fetch(s.path, { method: "POST", headers: s.headers, body: s.body });
             const answer = await response.json();
+            if (samples.length <= 2 && answer.id) state.eventId = answer.id;
             if (response.ok && answer.repeat) state.repeats++;
             else if (response.ok) state.accepted.push(answer.id);
             else state.refused.push({ status: response.status, error: answer.error });
@@ -55,6 +74,8 @@ export function Bench({ sources }: { sources: Source[] }) {
       state.recorded = await recorded(state.accepted);
       setRun({ ...state });
       router.refresh();
+      // Not awaited: a slow app should not keep the buttons greyed out.
+      if (state.eventId) follow(number, state, state.eventId).catch(() => setFailure("Could not check what happened."));
     } catch {
       setFailure("Could not send. Reload the page and try again.");
     } finally {
@@ -111,6 +132,22 @@ export function Bench({ sources }: { sources: Source[] }) {
             </p>
           )}
           {run.refused.length > 0 && <p>Refused with {run.refused[0].status}: {run.refused[0].error}</p>}
+          {run.eventId && run.at && (
+            <>
+              {run.at.apps.length === 0 ? (
+                <p>{run.at.held ? "It was set aside and not sent to any app." : "No app receives from this source."}</p>
+              ) : (
+                <ul className="happened">
+                  {run.at.apps.map((a) => (
+                    <li key={a.app}>
+                      <strong>{a.app}</strong> <Badge tone={a.tone}>{a.word}</Badge> {a.detail}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p><Link href={`/events/${run.eventId}`}>Open this event</Link></p>
+            </>
+          )}
         </div>
       )}
     </>

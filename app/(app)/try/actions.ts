@@ -5,6 +5,7 @@ import { act } from "@/app/act";
 import { requireSession } from "@/lib/auth";
 import { clearEvents, countRecorded, setMode } from "@/lib/bench";
 import { db } from "@/lib/db";
+import { whatHappened } from "@/lib/happened";
 import { ensureDemo } from "@/lib/demo";
 import { origin } from "@/lib/origin";
 import { type Sample, sample, type SampleSource } from "@/lib/samples";
@@ -20,6 +21,11 @@ export async function makeSamples(sourceId: string, count: number): Promise<Samp
 export async function recorded(eventIds: string[]) {
   await requireSession();
   return countRecorded(db(), eventIds.slice(0, 100));
+}
+
+export async function happened(eventId: string) {
+  await requireSession();
+  return whatHappened(db(), eventId);
 }
 
 export async function changeMode(form: FormData) {
