@@ -340,3 +340,42 @@ describe("recording an answer", () => {
     expect((await deliveries(id))[0].status).toBe("delivered");
   });
 });
+
+describe("events that always fail", () => {
+  it("do not keep taking a healthy app down, and are given up on", async () => {
+    const bad = new Set<string>();
+    const { id } = await app((seen) => (bad.has(seen.id) ? 500 : 200), { delays: [0, 0] });
+    for (const n of [1, 2, 3]) bad.add((await post(`evt_bad_${n}`)).eventId);
+    await runWorker(sql);
+    // Nothing else has answered yet, so at first it does look like the app.
+    expect(await stateOf(id)).toBe("down");
+
+    const good = await post("evt_good");
+    await probeNow();
+    for (let i = 0; i < 4; i++) await runWorker(sql);
+
+    expect(await stateOf(id)).toBe("up");
+    const rows = await deliveries(id);
+    expect(rows.filter((r) => r.status === "failed")).toHaveLength(3);
+    expect(rows.find((r) => r.event_id === good.eventId)?.status).toBe("delivered");
+    const [alert] = await sql`select 1 from relay.alerts where kind = 'needs_you' and resolved_at is null`;
+    expect(alert).toBeDefined();
+  });
+
+  it("does not excuse an app when events it once took are sent again and fail", async () => {
+    let status = 500;
+    const { id } = await app(() => status);
+    for (const n of [1, 2, 3]) await post(`evt_${n}`);
+    await runWorker(sql);
+    status = 200;
+    await probeNow();
+    for (let i = 0; i < 2; i++) await runWorker(sql);
+    expect(await stateOf(id)).toBe("up");
+
+    status = 500;
+    await replay(sql, { filter: {} });
+    await runWorker(sql);
+
+    expect(await stateOf(id)).toBe("down");
+  });
+});

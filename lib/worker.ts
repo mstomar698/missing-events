@@ -1,6 +1,7 @@
 import { updateAlerts } from "./alerts.ts";
 import type { Sql } from "./db.ts";
 import { type Result, send } from "./send.ts";
+import type { Query } from "./sql.ts";
 import type { Headers } from "./verify.ts";
 
 /** Failures across this many different events mean the app, not the event, is at fault. */
@@ -202,6 +203,19 @@ export async function finish(sql: Sql, claimed: Done, result: Result): Promise<v
 }
 
 /**
+ * True for a delivery that failed, saw the app answer something else, and has
+ * not succeeded since. The fault is likely in that event, so its next failure
+ * says nothing about the app.
+ */
+const suspect = (tx: Tx, appId: string, delivery: Query) => tx`
+  exists (select 1 from relay.attempts p
+           where p.delivery_id = ${delivery} and p.outcome = 'unavailable'
+             and p.started_at < (select max(finished_at) from relay.attempts
+                                  where app_id = ${appId} and outcome in ('ok', 'rejected'))
+             and not exists (select 1 from relay.attempts o
+                              where o.delivery_id = p.delivery_id and o.outcome = 'ok' and o.id > p.id))`;
+
+/**
  * Looks at the failures since the app last answered. Several different events
  * failing, or a run older than the alert delay, means the app is down.
  */
@@ -215,7 +229,8 @@ async function markDownIfFailing(tx: Tx, appId: string, result: Result) {
            coalesce(min(t.started_at) <= now() - make_interval(secs => (select alert_after_s from app)), false) as long
       from relay.attempts t, app, answered
      where t.app_id = ${appId} and t.outcome = 'unavailable'
-       and t.started_at >= greatest(app.state_since, coalesce(answered.at, app.state_since))`;
+       and t.started_at >= greatest(app.state_since, coalesce(answered.at, app.state_since))
+       and not ${suspect(tx, appId, tx`t.delivery_id`)}`;
   if (run.events < DOWN_AFTER_EVENTS && !(run.long && run.attempts >= DOWN_AFTER_EVENTS)) return;
 
   const reason = result.statusCode ? `it answers ${result.statusCode}` : (result.error ?? "it cannot be reached");
@@ -246,7 +261,10 @@ async function markDownIfFailing(tx: Tx, appId: string, result: Result) {
         returning id`
     )[0].id;
   await include(tx, appId, outageId);
-  await tx`update relay.deliveries set tries = 0 where app_id = ${appId} and status in ('pending', 'sending')`;
+  // A suspect keeps its count, or it would never be given up on.
+  await tx`
+    update relay.deliveries d set tries = 0
+     where d.app_id = ${appId} and d.status in ('pending', 'sending') and not ${suspect(tx, appId, tx`d.id`)}`;
 }
 
 /** Adds everything still waiting for the app to an outage. */
