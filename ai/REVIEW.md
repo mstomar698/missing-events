@@ -74,3 +74,6 @@ checked. Also wrong, and fixed: entries for down or paused apps; the headline fo
 a paused app ("on the way"); an app that had given up on deliveries shown as
 "Receiving"; a paused app's outage as "Down now"; the outage report's "waiting"
 while nothing was being sent; and "1 events".
+
+The final look over the screens also found the "gave up" alert saying an app
+"keeps failing 3 event(s)". Reworded.
