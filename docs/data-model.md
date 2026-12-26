@@ -51,6 +51,8 @@ stateDiagram-v2
 - One delivery per event and app.
 - One open outage per app, one open alert per kind and target.
 - Indexes follow the queue: due, in flight and failed deliveries, each by app.
+- `deliveries.failing_since` is the first failure since it was last delivered, sent
+  again or resumed. It is what Retrying and the keeps-failing alert are read from.
 
 ## What is removed, and when
 

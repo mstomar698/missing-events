@@ -19,6 +19,8 @@ See [PRODUCT.md](PRODUCT.md) for what it is for and
    failures it is marked down and held. The order system keeps receiving.
 4. Set it back to succeed. Within a minute the backlog goes out on its own.
 5. Open **Outages** to see who was affected.
+6. Set it to **Refuse with 422** and send a few events. It stays up, shows as
+   retrying, and after half a minute an alert says so.
 
 The demo apps retry much sooner than the default, so this can be watched.
 
@@ -83,7 +85,14 @@ Results from the deployed app, including a failed run, are in
 - One demo login. No rate limit on ingest.
 - Set-aside (badly signed) requests are kept up to 2,000 or 20 MB per source;
   beyond that the oldest are dropped, and the alert says so.
-- A browser tab left open re-reads every 30 s after five idle minutes.
+- A browser tab left open re-reads every 5 s, every 30 s after five idle
+  minutes, and not while you are ticking rows or editing a form.
+- Links are not loaded ahead of the click, to stay within the host's monthly
+  limit, so each page change waits on the server and shows "Loading…".
+- "Waiting" in the totals means not yet delivered. It includes deliveries that
+  are retrying or held; each one is labelled with which.
+- An app that both keeps refusing and has given up on an event can show two
+  alerts if it has accepted something in between.
 - Apps and sources cannot be deleted from the interface, and sources cannot be
   renamed.
 - Alerts have not been tried against a real Slack or Discord channel.

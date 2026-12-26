@@ -61,6 +61,22 @@ By default a delivery waits 10 s, 30 s, 1 min, 5 min, 15 min, 1 h, 3 h and 6 h,
 each varied by 10% so they do not land together: nine sends over about 10 hours.
 Then it is **failed** and waits for Riya. The demo apps use shorter gaps.
 
+## What a delivery is called
+
+The database has four states. The screens read the app's state as well, so that
+nothing is called waiting when it is not being tried.
+
+| On screen | When |
+|---|---|
+| Waiting | not tried yet |
+| Retrying | it has failed and will be tried again (`failing_since` is set) |
+| Held | not delivered, and its app is down or paused |
+| Sending | a worker has it |
+| Delivered | the app answered 2xx |
+| Gave up | retries used up |
+
+An app reads **Receiving** only when nothing to it is failing or has given up.
+
 ## When the app is down
 
 ```mermaid
