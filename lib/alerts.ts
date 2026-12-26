@@ -40,8 +40,9 @@ export async function updateAlerts(sql: Sql): Promise<void> {
   await sql`
     insert into relay.alerts (kind, target_id, message)
     select 'retrying', f.app_id,
-           f.name || ' is failing ' || f.failing || case when f.failing = 1 then ' delivery' else ' deliveries' end
-             || '. Last answer: ' || coalesce(last.status_code::text || '.', last.error, 'none.')
+           f.failing || case when f.failing = 1 then ' delivery' else ' deliveries' end || ' to ' || f.name
+             || case when f.failing = 1 then ' keeps' else ' keep' end
+             || ' failing. Last answer: ' || coalesce(last.status_code::text || '.', last.error, 'none.')
              || ' We are still retrying.'
       from relay.failing_apps f
       left join lateral (

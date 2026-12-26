@@ -59,7 +59,7 @@ export default async function OutagePage({
       <p className="muted">
         {report.appName} {report.endedAt ? "was" : "is"} down from <Time at={report.startedAt} />
         {report.endedAt ? <> to <Time at={report.endedAt} />, {lasted(report.startedAt, report.endedAt)}.</> : <>, {lasted(report.startedAt, null)} so far.</>}{" "}
-        At the start {report.reason}.
+        Reason: {report.reason.replace(/\.$/, "")}.
       </p>
 
       <p>

@@ -30,7 +30,7 @@ export default async function Overview() {
                 <strong>
                   {outage.app} {outage.appState === "paused" ? "is paused after failing" : "is not accepting events"}
                 </strong>{" "}
-                since <Time at={outage.startedAt} />. At the start {outage.reason.replace(/\.$/, "")}.
+                since <Time at={outage.startedAt} />. Reason: {outage.reason.replace(/\.$/, "")}.
               </p>
               <p>
                 {outage.customers} {outage.customers === 1 ? "customer" : "customers"} affected. Events are held and will be

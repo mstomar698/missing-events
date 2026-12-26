@@ -121,7 +121,7 @@ describe("the alert for deliveries that keep failing", () => {
 
     const alerts = await open();
     expect(alerts.map((a) => a.kind)).toEqual(["retrying"]);
-    expect(alerts[0].message).toContain("3 deliveries");
+    expect(alerts[0].message).toContain(`3 deliveries to ${app} keep failing`);
     expect(alerts[0].message).toContain("422");
     expect(alerts[0].message).toContain("still retrying");
     expect(await sql`select 1 from relay.alerts`).toHaveLength(1);
