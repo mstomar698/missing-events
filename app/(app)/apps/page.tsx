@@ -82,7 +82,7 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
           {missed.has(app.id) && (
             <p>
               {missed.get(app.id)} earlier {missed.get(app.id) === 1 ? "event" : "events"} from its sources never went to it.{" "}
-              <Link href={`/replay?missed=${app.id}&back=/apps`}>Send them…</Link>
+              <Link href={`/replay?missed=${app.id}&back=/apps`}>Send {missed.get(app.id) === 1 ? "it" : "them"}…</Link>
             </p>
           )}
           <div className="actions">

@@ -94,9 +94,10 @@ export default async function EventPage({
           {others.length > 0 && (
             <p className="muted">
               Never sent to:{" "}
-              {others.map((a) => (
+              {others.map((a, i) => (
                 <span key={a.id}>
-                  <Link href={`/replay?id=${event.id}&app=${a.id}&back=/events/${event.id}`}>Send to {a.name}…</Link>{" "}
+                  {i > 0 && " · "}
+                  <Link href={`/replay?id=${event.id}&app=${a.id}&back=/events/${event.id}`}>Send to {a.name}…</Link>
                 </span>
               ))}
             </p>

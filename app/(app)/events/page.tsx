@@ -22,6 +22,8 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const link = (n: number) => `/events?${new URLSearchParams({ ...(params as Record<string, string>), page: String(n) })}`;
   const filtered = Boolean(filter.status || filter.appId || filter.search);
+  // These have no delivery, so there is nothing to tick and send again.
+  const sendable = filter.status !== "held" && filter.status !== "nowhere";
   const all = new URLSearchParams({
     all: "1",
     ...(filter.status && { status: filter.status }),
@@ -68,18 +70,21 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
       {params.sent && <p role="status" className="notice">{params.sent} queued to send.</p>}
       <p className="muted">
         {total} {total === 1 ? "event" : "events"}
-        {filtered && filter.status !== "held" && filter.status !== "nowhere" && total > 0 && (
+        {filtered && sendable && total > 0 && (
           <> · <Link href={`/replay?${all}`}>Send all matching again…</Link></>
         )}
       </p>
+      {filter.status === "nowhere" && rows.length > 0 && <p>Open an event to send it to an app.</p>}
       {rows.length === 0 ? (
         <p>{filtered ? "No event matches these filters." : "Nothing has arrived yet."}</p>
       ) : (
         <form action="/replay">
-          <Ledger events={rows} apps={filter.appId ? apps.filter((a) => a.id === filter.appId) : apps} select />
-          <div className="actions">
-            <button type="submit">Send selected again…</button>
-          </div>
+          <Ledger events={rows} apps={filter.appId ? apps.filter((a) => a.id === filter.appId) : apps} select={sendable} />
+          {sendable && (
+            <div className="actions">
+              <button type="submit">Send selected again…</button>
+            </div>
+          )}
         </form>
       )}
       {pages > 1 && (
