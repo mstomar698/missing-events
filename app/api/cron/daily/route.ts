@@ -3,7 +3,7 @@ import { tidy } from "@/lib/maintenance";
 import { bearerMatches } from "@/lib/secret";
 import { runWorker } from "@/lib/worker";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /**
  * Runs once a day from Vercel, independently of the database scheduler: it

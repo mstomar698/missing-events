@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { bearerMatches } from "@/lib/secret";
 import { runWorker } from "@/lib/worker";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /** Called by the database scheduler when something is due. */
 export async function POST(request: Request) {

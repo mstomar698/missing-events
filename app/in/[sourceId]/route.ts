@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { ingest, MAX_BODY_BYTES } from "@/lib/ingest";
 import { runWorker } from "@/lib/worker";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const tooLarge = () => Response.json({ error: "The payload is larger than 4 MB." }, { status: 413 });
 
