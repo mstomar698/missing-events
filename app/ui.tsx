@@ -7,13 +7,13 @@ export function Badge({ tone, children }: { tone: "good" | "bad" | "wait" | "pla
   return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-export function DeliveryBadge({ status, retrying }: { status: DeliveryStatus; retrying?: boolean }) {
+export function DeliveryBadge({ status, retrying, appState }: { status: DeliveryStatus; retrying: boolean; appState: "up" | "down" | "paused" }) {
   const tone = status === "delivered" ? "good" : status === "failed" ? "bad" : "wait";
-  return <Badge tone={tone}>{deliveryWord(status, retrying)}</Badge>;
+  return <Badge tone={tone}>{deliveryWord(status, retrying, appState)}</Badge>;
 }
 
-export function AppState({ state, retrying }: { state: "up" | "down" | "paused"; retrying: number }) {
-  const { word, tone } = appWord(state, retrying);
+export function AppState({ state, retrying, gaveUp }: { state: "up" | "down" | "paused"; retrying: number; gaveUp: number }) {
+  const { word, tone } = appWord(state, retrying, gaveUp);
   return <Badge tone={tone}>{word}</Badge>;
 }
 
@@ -84,7 +84,7 @@ export function OutageTable({ outages }: { outages: OutageRow[] }) {
               <td className="num" data-label="Events">{o.events}</td>
               <td>
                 {!o.endedAt ? (
-                  <Badge tone="bad">Down now</Badge>
+                  <Badge tone="bad">{o.appState === "paused" ? "Paused" : "Down now"}</Badge>
                 ) : o.unfinished > 0 ? (
                   <Badge tone="wait">{o.unfinished} not delivered yet</Badge>
                 ) : (
@@ -138,7 +138,7 @@ export function Ledger({ events, apps, select }: { events: EventRow[]; apps: Arr
                 apps.map((a) => {
                   const delivery = e.deliveries.find((d) => d.appId === a.id);
                   return delivery ? (
-                    <td key={a.id} data-label={a.name}><DeliveryBadge status={delivery.status} retrying={delivery.retrying} /></td>
+                    <td key={a.id} data-label={a.name}><DeliveryBadge status={delivery.status} retrying={delivery.retrying} appState={delivery.appState} /></td>
                   ) : (
                     <td key={a.id} data-label={a.name} className="muted">
                       –<span className="sr">Not sent to this app</span>

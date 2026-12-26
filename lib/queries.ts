@@ -28,7 +28,7 @@ export type EventRow = {
   repeatCount: number;
   amountMinor: number | null;
   currency: string | null;
-  deliveries: Array<{ app: string; appId: string; status: DeliveryStatus; retrying: boolean }>;
+  deliveries: Array<{ app: string; appId: string; appState: AppRow["state"]; status: DeliveryStatus; retrying: boolean }>;
 };
 export type Alert = { id: number; kind: string; targetId: string; message: string; openedAt: Date; notifyError: string | null };
 
@@ -97,7 +97,7 @@ export async function listEvents(sql: Sql, filter: EventFilter, page = 1, size =
     select e.id, s.name as source, e.type, e.customer, e.reference, e.status,
            e.received_at as "receivedAt", e.repeat_count as "repeatCount",
            e.amount_minor as "amountMinor", e.currency,
-           coalesce((select json_agg(json_build_object('app', a.name, 'appId', a.id, 'status', d.status,
+           coalesce((select json_agg(json_build_object('app', a.name, 'appId', a.id, 'appState', a.state, 'status', d.status,
                                              'retrying', d.failing_since is not null) order by a.name)
                        from relay.deliveries d join relay.apps a on a.id = d.app_id where d.event_id = e.id), '[]') as deliveries
       from relay.events e join relay.sources s on s.id = e.source_id
@@ -162,7 +162,7 @@ export async function eventDetail(sql: Sql, id: string) {
   if (!event) return null;
 
   const deliveries = await sql<
-    Array<{ id: number; appId: string; app: string; appState: string; status: DeliveryStatus; retrying: boolean; nextAttemptAt: Date; attempts: Attempt[] }>
+    Array<{ id: number; appId: string; app: string; appState: AppRow["state"]; status: DeliveryStatus; retrying: boolean; nextAttemptAt: Date; attempts: Attempt[] }>
   >`
     select d.id, a.id as "appId", a.name as app, a.state as "appState", d.status, d.failing_since is not null as retrying,
            d.next_attempt_at as "nextAttemptAt",

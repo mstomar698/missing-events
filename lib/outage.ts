@@ -26,6 +26,8 @@ export type OutageReport = {
   id: number;
   appId: string;
   appName: string;
+  /** The app's state now, which need not be why this outage began. */
+  appState: "up" | "down" | "paused";
   reason: string;
   startedAt: Date;
   endedAt: Date | null;
@@ -38,9 +40,9 @@ export type OutageReport = {
 
 export async function outageReport(sql: Sql, id: number): Promise<OutageReport | null> {
   const [outage] = await sql<
-    { id: number; appId: string; appName: string; reason: string; startedAt: Date; endedAt: Date | null }[]
+    Pick<OutageReport, "id" | "appId" | "appName" | "appState" | "reason" | "startedAt" | "endedAt">[]
   >`
-    select o.id, o.app_id as "appId", a.name as "appName", o.reason, o.started_at as "startedAt", o.ended_at as "endedAt"
+    select o.id, o.app_id as "appId", a.name as "appName", a.state as "appState", o.reason, o.started_at as "startedAt", o.ended_at as "endedAt"
       from relay.outages o join relay.apps a on a.id = o.app_id where o.id = ${id}`;
   if (!outage) return null;
 

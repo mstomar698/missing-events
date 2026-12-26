@@ -39,7 +39,7 @@ export async function whatHappened(sql: Sql, eventId: string): Promise<{ held: b
     const why = r.appState === "down" ? "Held until the app answers again." : "Held while the app is paused.";
     return {
       app: r.app,
-      word: holding ? "Held" : deliveryWord(r.status, r.retrying),
+      word: deliveryWord(r.status, r.retrying, r.appState),
       tone: r.status === "delivered" ? "good" : r.status === "failed" ? "bad" : "wait",
       detail: holding ? [answer, why].filter(Boolean).join(" ") : (answer ?? "No answer yet."),
       settled: holding || r.status === "delivered" || r.status === "failed" || (r.status === "pending" && r.retrying),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { headline } from "../lib/headline.ts";
 
-const quiet = { alerts: 0, down: false, retrying: 0, waiting: 0, nowhere: 0, empty: false };
+const quiet = { alerts: 0, down: false, retrying: 0, waiting: 0, held: 0, nowhere: 0, empty: false };
 
 describe("the overview's headline", () => {
   it("says deliveries failed and are being retried, not that they are on the way", () => {

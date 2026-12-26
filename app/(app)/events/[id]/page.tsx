@@ -52,7 +52,7 @@ export default async function EventPage({
             <section key={d.id} className="panel">
               <div className="panel-head">
                 <h3>{d.app}</h3>
-                <DeliveryBadge status={d.status} retrying={d.retrying} />
+                <DeliveryBadge status={d.status} retrying={d.retrying} appState={d.appState} />
               </div>
               {d.status !== "sending" && !event.trimmedAt && (
                 <p><Link href={`/replay?id=${event.id}&app=${d.appId}&back=/events/${event.id}`}>Send to {d.app} again…</Link></p>
@@ -120,7 +120,7 @@ export default async function EventPage({
         </div>
         <dl className="facts">
           <dt>Received</dt>
-          <dd><Time at={event.receivedAt} />{event.repeatCount > 0 && `, and ${event.repeatCount} repeat(s) ignored`}</dd>
+          <dd><Time at={event.receivedAt} />{event.repeatCount > 0 && `, and ${event.repeatCount} ${event.repeatCount === 1 ? "repeat" : "repeats"} ignored`}</dd>
           <dt>Customer</dt>
           <dd>{event.customer ?? "The payload names none"}</dd>
           <dt>Reference</dt>

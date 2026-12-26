@@ -16,7 +16,8 @@ export default async function Overview() {
   const retrying = apps.filter((a) => a.state === "up").reduce((total, a) => total + a.retrying, 0);
   const empty = recent.length === 0;
   const down = apps.some((a) => a.state === "down");
-  const title = headline({ alerts: alerts.length, down, retrying, waiting, nowhere, empty });
+  const held = apps.filter((a) => a.state !== "up").reduce((total, a) => total + a.waiting, 0);
+  const title = headline({ alerts: alerts.length, down, retrying, waiting, held, nowhere, empty });
 
   return (
     <>
@@ -62,7 +63,7 @@ export default async function Overview() {
         </div>
       )}
       <p className="muted">
-        {counts.accepted} events accepted in the last 24 hours
+        {counts.accepted} {counts.accepted === 1 ? "event" : "events"} accepted in the last 24 hours
         {counts.held > 0 && `, ${counts.held} set aside for a bad signature`}.
         {nowhere > 0 && (
           <>
@@ -97,7 +98,7 @@ export default async function Overview() {
               {apps.map((a) => (
                 <tr key={a.id}>
                   <td className="main"><Link href={`/events?app=${a.id}`}>{a.name}</Link></td>
-                  <td><AppState state={a.state} retrying={a.retrying} /></td>
+                  <td><AppState state={a.state} retrying={a.retrying} gaveUp={a.failed} /></td>
                   <td className="num" data-label="Delivered">{a.delivered}</td>
                   <td className="num" data-label="Waiting">{a.waiting}</td>
                   <td className="num" data-label="Gave up">{a.failed}</td>

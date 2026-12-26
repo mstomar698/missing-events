@@ -47,6 +47,10 @@ export default async function OutagePage({
       )
     : customers;
   const open = totals.waiting + totals.failed;
+  // While the app is down or paused, what has not been delivered is held, not on its way.
+  const held = report.appState !== "up";
+  const events = (n: number) => `${n} ${n === 1 ? "event" : "events"}`;
+  const are = (n: number) => (n === 1 ? "is" : "are");
   const replayBase = `/replay?outage=${report.id}&back=/outages/${report.id}`;
 
   return (
@@ -66,15 +70,15 @@ export default async function OutagePage({
         {open === 0
           ? "Every event has now been delivered. There is nothing for you to do."
           : totals.failed > 0
-            ? `${totals.failed} events gave up and need you. ${totals.waiting} are still waiting.`
-            : report.endedAt
-              ? `${totals.waiting} events are being sent now.`
-              : `${totals.waiting} events are held and will be sent when the app answers again.`}
+            ? `${events(totals.failed)} gave up and ${totals.failed === 1 ? "needs" : "need"} you.${totals.waiting > 0 ? ` ${totals.waiting} ${are(totals.waiting)} ${held ? "held" : "still waiting"}.` : ""}`
+            : held
+              ? `${events(totals.waiting)} ${are(totals.waiting)} held and will be sent when ${report.appState === "paused" ? "you resume the app" : "the app answers again"}.`
+              : `${events(totals.waiting)} ${are(totals.waiting)} being sent now.`}
       </p>
       <Balance
         total={{ label: "Events caught", value: totals.events }}
         delivered={{ label: "Delivered since", value: totals.delivered }}
-        waiting={{ label: "Waiting", value: totals.waiting }}
+        waiting={{ label: held ? "Held" : "Waiting", value: totals.waiting }}
         failed={{ label: "Gave up", value: totals.failed }}
       />
       {sent && <p role="status" className="notice">{sent} queued to send again.</p>}
@@ -109,7 +113,7 @@ export default async function OutagePage({
                 </td>
                 <td>
                   {c.failed > 0 && <Badge tone="bad">{c.failed} gave up</Badge>}
-                  {c.waiting > 0 && <Badge tone="wait">{c.waiting} waiting</Badge>}
+                  {c.waiting > 0 && <Badge tone="wait">{c.waiting} {held ? "held" : "waiting"}</Badge>}
                   {c.delivered > 0 && <Badge tone="good">{c.delivered} delivered</Badge>}
                 </td>
               </tr>

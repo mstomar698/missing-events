@@ -75,10 +75,10 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
         <section key={app.id} className="panel">
           <div className="panel-head">
             <h2>{app.name}</h2>
-            <AppState state={app.state} retrying={app.retrying} />
+            <AppState state={app.state} retrying={app.retrying} gaveUp={app.failed} />
           </div>
           <p className="mono">{app.url}</p>
-          <p className="muted">{app.delivered} delivered · {app.waiting} waiting · {app.failed} gave up</p>
+          <p className="muted">{app.delivered} delivered · {app.waiting} {app.state === "up" ? "waiting" : "held"} · {app.failed} gave up</p>
           {missed.has(app.id) && (
             <p>
               {missed.get(app.id)} earlier {missed.get(app.id) === 1 ? "event" : "events"} from its sources never went to it.{" "}

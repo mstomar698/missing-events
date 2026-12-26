@@ -32,7 +32,7 @@ export default async function TryPage({ searchParams }: { searchParams: Promise<
           <li key={app.id}>
             <div className="panel-head">
               <strong>{app.name}</strong>
-              <AppState state={app.appState} retrying={app.retrying} />
+              <AppState state={app.appState} retrying={app.retrying} gaveUp={app.gaveUp} />
             </div>
             <form action={changeMode} className="segmented">
               <input type="hidden" name="id" value={app.id} />
