@@ -358,15 +358,18 @@ async function drain(sql: Sql, app: { id: string; timeout_ms: number }, deadline
 export async function runWorker(sql: Sql, { budgetMs = 50_000, alerts = false }: WorkOptions = {}) {
   const deadline = Date.now() + budgetMs;
   await reclaimExpired(sql);
-  // Before the sends as well as after, so a slow app cannot delay an alert.
-  if (alerts) await updateAlerts(sql);
+  // Beside the sends as well as after them: a slow app must not delay an alert,
+  // and a slow alert webhook must not delay an app.
+  const early = alerts ? updateAlerts(sql) : undefined;
 
   const apps = await sql<{ id: string; timeout_ms: number }[]>`
     select id, timeout_ms from relay.apps a
      where state <> 'paused'
        and exists (select 1 from relay.deliveries where app_id = a.id and status = 'pending')`;
-  const sent = (await Promise.all(apps.map((app) => lane(sql, app, deadline)))).reduce((a, b) => a + b, 0);
+  const counts = await Promise.all(apps.map((app) => lane(sql, app, deadline)));
+  const sent = counts.reduce((a, b) => a + b, 0);
 
+  await early;
   if (alerts || sent > 0) await updateAlerts(sql);
   return { sent };
 }
