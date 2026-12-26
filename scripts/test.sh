@@ -5,10 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [ -z "${TEST_DATABASE_URL:-}" ]; then
-  if ! command -v initdb >/dev/null && command -v brew >/dev/null; then
+  # Homebrew's 17 first: an older initdb may be on the PATH, and production runs 17.
+  if command -v brew >/dev/null && [ -x "$(brew --prefix postgresql@17)/bin/initdb" ]; then
     PATH="$(brew --prefix postgresql@17)/bin:$PATH"
   fi
-  command -v initdb >/dev/null || { echo "Install Postgres 17, or set TEST_DATABASE_URL."; exit 1; }
+  if ! initdb --version 2>/dev/null | grep -q ' 17\.'; then
+    echo "Install Postgres 17, or set TEST_DATABASE_URL."; exit 1
+  fi
   dir="$(mktemp -d)"
   trap 'pg_ctl -D "$dir/data" -m immediate stop >/dev/null 2>&1 || true; rm -rf "$dir"' EXIT
   initdb -D "$dir/data" -U postgres -A trust >/dev/null
