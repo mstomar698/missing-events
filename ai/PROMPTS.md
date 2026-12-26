@@ -48,3 +48,11 @@ Quoting the two lines of the agent's report it replies to, then the request.
 > • PRODUCT.md: I need your answers to a few questions first.
 >
 > lets do this from your perspective first, then use a fable  agent to do arc review and possible optimization or a better solution for the same problem and start with that next, i recheck after that.
+
+### 8. 2026-12-26, after the Fable agent stopped for lack of usage credits
+
+> is review back?
+
+### 9. 2026-12-26, approving an Opus agent in place of Fable
+
+> yes please do that, then start fixing the findings
