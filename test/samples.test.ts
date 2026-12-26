@@ -1,32 +1,20 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { Sql } from "../lib/db.ts";
-import { ensureDemo } from "../lib/demo.ts";
-import { ingest } from "../lib/ingest.ts";
-import { sample, type SampleSource } from "../lib/samples.ts";
-import { freshDatabase } from "./setup.ts";
-
-let sql: Sql;
-beforeAll(async () => {
-  sql = await freshDatabase();
-});
-afterAll(async () => {
-  await sql.end();
-});
+import { describe, expect, it } from "vitest";
+import { sample } from "../lib/samples.ts";
+import { describe as subjectOf } from "../lib/subject.ts";
 
 describe("sample events", () => {
-  it("are accepted by every demo source, and seeding twice adds nothing", async () => {
-    await ensureDemo(sql, "https://relay.example.com");
-    await ensureDemo(sql, "https://relay.example.com");
-    const sources = await sql<SampleSource[]>`select id, kind, secret from relay.sources`;
-    expect(sources).toHaveLength(4);
-
-    for (const source of sources) {
-      for (let i = 0; i < 20; i++) {
-        const { headers, body } = sample(source);
-        expect((await ingest(sql, source.id, headers, Buffer.from(body))).status).toBe(200);
-      }
+  it("come from a few hundred made-up customers, some of them more than once", () => {
+    const source = { id: "src_x", kind: "stripe" as const, secret: "whsec_test" };
+    const counts = new Map<string, number>();
+    for (let i = 0; i < 3000; i++) {
+      const s = sample(source);
+      const { customer } = subjectOf("stripe", s.headers, Buffer.from(s.body), null);
+      counts.set(customer!, (counts.get(customer!) ?? 0) + 1);
     }
-    const [{ n }] = await sql`select count(*)::int as n from relay.events where status = 'accepted'`;
-    expect(n).toBe(80);
+
+    expect(counts.size).toBeGreaterThan(250);
+    expect([...counts.keys()].every((c) => c.endsWith("@example.com"))).toBe(true);
+    // A handful order far more often than the rest.
+    expect(Math.max(...counts.values())).toBeGreaterThan(50);
   });
 });

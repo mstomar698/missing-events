@@ -5,11 +5,18 @@ import { hmac, type SourceKind } from "./verify.ts";
 export type SampleSource = { id: string; kind: SourceKind; secret: string | null };
 export type Sample = { path: string; headers: Record<string, string>; body: string };
 
-const CUSTOMERS = [
-  "asha.verma@example.com", "tom.okafor@example.com", "li.wei@example.com", "marta.kowalska@example.com",
-  "diego.ramos@example.com", "noor.haddad@example.com", "sven.lindqvist@example.com", "priya.nair@example.com",
-  "joão.almeida@example.com", "hana.sato@example.com", "ben.carter@example.com", "zoë.dupont@example.com",
+const FIRST = [
+  "asha", "tom", "li", "marta", "diego", "noor", "sven", "priya", "joão", "hana",
+  "ben", "zoë", "kofi", "elena", "ravi", "mei", "omar", "lucia", "jonas", "farah",
 ];
+const LAST = [
+  "verma", "okafor", "wei", "kowalska", "ramos", "haddad", "lindqvist", "nair", "almeida",
+  "sato", "carter", "dupont", "mensah", "rossi", "iyer", "tanaka", "novak", "silva",
+];
+const CUSTOMERS = FIRST.flatMap((first) => LAST.map((last) => `${first}.${last}@example.com`));
+// A few order again and again, as in any shop.
+const REGULARS = CUSTOMERS.slice(0, 4);
+const customer = () => pick(Math.random() < 0.12 ? REGULARS : CUSTOMERS);
 const PRODUCTS = [
   ["Stoneware mug, speckled", 1800], ["Linen apron", 3400], ["Olive wood spoon", 900], ["Beeswax candle pair", 1600],
   ["Recycled glass carafe", 4200], ["Hand-dyed napkins (set of 4)", 2800], ["Ceramic pour-over", 3900],
@@ -22,7 +29,7 @@ const digits = (n: number) => String(Math.floor(Math.random() * 10 ** n)).padSta
 function stripe() {
   const type = pick(["checkout.session.completed", "checkout.session.completed", "payment_intent.succeeded", "charge.refunded"]);
   const [, price] = pick(PRODUCTS);
-  const email = pick(CUSTOMERS);
+  const email = customer();
   return {
     id: `evt_${token(18)}`,
     object: "event",
@@ -49,7 +56,7 @@ function shopify() {
     return { id: Number(digits(9)), title, quantity: 1, price: (price / 100).toFixed(2), sku: token(6).toUpperCase() };
   });
   const total = items.reduce((sum, i) => sum + Number(i.price), 0);
-  const email = Math.random() < 0.08 ? null : pick(CUSTOMERS);
+  const email = Math.random() < 0.08 ? null : customer();
   return {
     id: Number(digits(10)),
     name: `#${1000 + Number(digits(3))}`,
@@ -83,7 +90,7 @@ function courier() {
   return {
     type: pick(["shipment.picked_up", "shipment.delivered", "shipment.delayed"]),
     order_id: `#${1000 + Number(digits(3))}`,
-    email: pick(CUSTOMERS),
+    email: customer(),
     tracking: `RM${digits(9)}IN`,
   };
 }
