@@ -7,6 +7,7 @@ time, so none of it is written into this file.
 Run: python3 -I ai/save_sessions.py
 """
 import collections
+import ipaddress
 import json
 import pathlib
 import re
@@ -59,6 +60,11 @@ def private_literals():
             secret = re.search(r"KEY|SECRET|TOKEN|PASSWORD|PEPPER|DSN", name, re.I) or re.search(r"://[^/]*:[^/]*@", value)
             if secret and len(value) >= 8:
                 found[value] = "key"
+            elif len(value) >= 12 and name != "APP_URL" and not re.match(r"https?://(localhost|127\.)", value):
+                found[value] = "env-value"
+            # A pooler user name is "postgres.<project ref>"; the ref also turns up alone.
+            if name == "user" and "." in value:
+                found[value.split(".")[-1]] = "env-value"
 
     hosts = HOME / ".config/gh/hosts.yml"
     if hosts.exists():
@@ -74,18 +80,31 @@ def private_literals():
     if rules.exists():
         for line in rules.read_text().splitlines():
             line = line.strip()
-            if len(line) >= 20:
-                found[line] = "private-rules"
+            # Sentence by sentence too: a summary quotes them in pieces.
+            for part in [line, *re.split(r"(?<=[.;:])(?:\*\*)?\s+|\s*\(|(?<=voice),?", line)]:
+                part = part.strip(" *-0123456789.")
+                if len(part) >= 20:
+                    found[part] = "private-rules"
+            # Names and paths the rules mention, wherever else they appear.
+            for name in re.findall(r"\*\*([A-Z][\w ]{6,30})\*\*", line) + re.findall(r"`(/Users/[^`]+)`", line):
+                found[name] = found[name.lower()] = "private-rules"
+                if name.startswith("/"):
+                    found["/".join(pathlib.Path(name).parts[-3:-1])] = "private-rules"
 
     # Permission rules in personal settings can name files from other work.
     settings = HOME / ".claude-career/settings.json"
     if settings.exists():
         for name in re.findall(r"rm:([\w.-]+\.\w+)", settings.read_text()):
             found[name] = "private-settings"
-    # Database organisation IDs turn up in tool results.
+    # Database organisation IDs turn up in tool results, and addresses in echoed request headers.
     for path in SOURCE.rglob("*.jsonl"):
-        for value in re.findall(r'organization_(?:id|slug)\\*":\s*\\*"([a-z]{20})', path.read_text(errors="replace")):
+        text = path.read_text(errors="replace")
+        for value in re.findall(r'organization_(?:id|slug)\\*":\s*\\*"([a-z]{20})', text):
             found[value] = "account-id"
+        for header in re.findall(r'x-(?:forwarded-for|real-ip|vercel-forwarded-for)\\*":\s*\\*"([\d., ]+)', text):
+            for value in re.findall(r"(?:\d{1,3}\.){3}\d{1,3}", header):
+                if ipaddress.ip_address(value).is_global:
+                    found[value] = "ip-address"
     return found, names
 
 
@@ -93,7 +112,8 @@ def rules():
     literals, env_names = private_literals()
     compiled = [(label, re.compile(pattern)) for label, pattern in PATTERNS]
     for text in sorted(literals, key=len, reverse=True):
-        forms = "|".join({re.escape(text), re.escape(escaped(text))})
+        # Also as it is written inside a search pattern in some command.
+        forms = "|".join({re.escape(f) for t in (text, re.escape(text)) for f in (t, escaped(t))})
         compiled.insert(0, (literals[text], re.compile(forms)))
 
     for entry in PROJECT.parent.iterdir():
@@ -166,7 +186,8 @@ def main():
     counts = collections.Counter()
     for source in sorted(SOURCE.rglob("*.json*")):
         relative = source.relative_to(SOURCE)
-        if relative.parts[0] == "memory":
+        # precompact.json is a cache that comes and goes, not a record of the session.
+        if relative.parts[0] == "memory" or relative.name == "precompact.json":
             continue
         text = source.read_text(errors="replace")
         if source.suffix == ".json":
