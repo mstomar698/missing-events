@@ -28,3 +28,5 @@
 | 2026-12-26 | Links are not loaded ahead of the click | With refreshing pages it meant many requests each time, against a monthly limit | Slower refresh; loading only on hover | Claude |
 | 2026-12-26 | The built-in apps can answer 422 | So the failing-but-up case can be tried without a server | Pointing a live app at an outside service | Claude; not asked for |
 | 2026-12-26 | Before going public, the session copies also lose `.env` values, the database project ref, quoted lines of personal rules and IP addresses from echoed headers | Mayank asked for a scan of `ai/` before making the repo public | Leaving them: none is a password, but they are not the reader's business | Mayank asked; Claude chose what counts |
+| 2026-12-26 | The repository is public, with its history as it is | Mayank made it public and chose not to rewrite | Rewriting the old session files (every commit, date and message would have stayed) | Mayank |
+| 2026-12-26 | Sessions are no longer pushed automatically | That was agreed for a private repository | Leaving the hook publishing to a public one | Claude |

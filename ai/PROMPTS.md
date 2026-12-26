@@ -8,7 +8,9 @@
 - Raw sessions are in `ai/sessions`, written by `ai/save_sessions.py`, which
   replaces keys and personal data with `[redacted:...]`.
 - A Stop hook in `.claude/settings.local.json` (not committed) runs
-  `ai/sync_sessions.sh`, which exports the sessions, commits and pushes them.
+  `ai/sync_sessions.sh`. While the repository was private it exported, committed
+  and pushed the sessions after each turn. Since the repository became public it
+  does nothing unless run with `--publish`.
 - Tool: Claude Code. Separate agents fetch documentation pages and review the
   plan against the brief.
 
@@ -150,3 +152,7 @@ The last one came with a screenshot of an event held for a down app and labelled
 > https://www.loom.com/share/5cf5519c96914d32bd2c79f6deaee238 demo video, give me commadn so i can get upload this sesison to paxel, also do a qucik sacn on the ai fodler for any env and external project if it is tehre rmeove ti befor e i amke the repo public. Using it without instructions                                                   │ Not checked; needs a person is tchecked i just reported and recored it whole.
 
 > the command?
+
+### 15. 2026-12-26, after the Paxel upload
+
+> I ran the script here is the public reort please mention in the repo. leave old history as it is repo is already public now. llink: https://paxel.ycombinator.com/results/ey7plvax

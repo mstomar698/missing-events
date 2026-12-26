@@ -8,6 +8,9 @@ Live: <https://missing-events.vercel.app> (the demo password is sent separately)
 
 Demo video: <https://www.loom.com/share/5cf5519c96914d32bd2c79f6deaee238>
 
+Paxel report: <https://paxel.ycombinator.com/results/ey7plvax> (also in [ai/PAXEL.md](ai/PAXEL.md)). Raw sessions and
+prompts are in [ai/](ai/).
+
 See [PRODUCT.md](PRODUCT.md) for what it is for and
 [ARCHITECTURE.md](ARCHITECTURE.md) for how it works, with the detail in
 [docs/](docs/).
