@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
+import { headline } from "@/lib/headline";
 import { overview } from "@/lib/queries";
 import { Refresh } from "../refresh";
 import { AppState, Balance, Ledger, OutageTable, Time } from "../ui";
@@ -12,20 +13,14 @@ export default async function Overview() {
   const failed = sum("failed");
   const open = outages.find((o) => !o.endedAt);
 
-  const headline = alerts.length
-    ? alerts.length === 1 ? "1 thing needs you" : `${alerts.length} things need you`
-    : apps.some((a) => a.state === "down")
-      ? "Recovering on its own"
-      : waiting > 0
-        ? `${waiting} ${waiting === 1 ? "delivery is" : "deliveries are"} on the way`
-        : nowhere > 0
-          ? `${nowhere} ${nowhere === 1 ? "event has" : "events have"} not gone to any app`
-          : "Everything received is accounted for";
+  // Down apps are told apart: they are holding, not retrying each delivery.
+  const retrying = apps.filter((a) => a.state === "up").reduce((total, a) => total + a.retrying, 0);
+  const title = headline({ alerts: alerts.length, down: apps.some((a) => a.state === "down"), retrying, waiting, nowhere });
 
   return (
     <>
       <Refresh />
-      <h1>{headline}</h1>
+      <h1>{title}</h1>
       <p className="muted">
         {counts.accepted} events accepted in the last 24 hours
         {counts.held > 0 && `, ${counts.held} set aside for a bad signature`}.
