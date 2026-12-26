@@ -7,7 +7,9 @@ export type Target =
   | { deliveryId: number }
   | { eventIds: string[]; appId?: string }
   | { outageId: number; unfinishedOnly?: boolean }
-  | { filter: EventFilter };
+  | { filter: EventFilter }
+  /** Events from the app's sources that it was never sent, say from before it was added. */
+  | { missedBy: string };
 
 /**
  * The deliveries a target covers. Anything being sent right now is left alone,
@@ -22,6 +24,7 @@ function selection(sql: Sql, target: Target): Query {
     : "outageId" in target
       ? sql`d.id in (select delivery_id from relay.outage_deliveries where outage_id = ${target.outageId})
             ${target.unfinishedOnly ? sql`and d.status <> 'delivered'` : sql``}`
+    : "missedBy" in target ? sql`false`
     : sql`${target.filter.appId ? sql`d.app_id = ${target.filter.appId}` : sql`true`}
           ${target.filter.status === "failed" ? sql`and d.status = 'failed'` : sql``}
           ${target.filter.status === "waiting" ? sql`and d.status = 'pending'` : sql``}
@@ -32,10 +35,38 @@ function selection(sql: Sql, target: Target): Query {
      where d.status <> 'sending' and e.status = 'accepted' and e.body_trimmed_at is null and ${scope}`;
 }
 
+/**
+ * Deliveries the target asks for that do not exist yet: an event chosen for an
+ * app it never went to, or everything an app missed.
+ */
+function unsent(sql: Sql, target: Target): Query | null {
+  const missing = sql`
+    e.status = 'accepted' and e.body_trimmed_at is null
+    and not exists (select 1 from relay.deliveries d where d.event_id = e.id and d.app_id = a.id)`;
+  if ("missedBy" in target) {
+    return sql`
+      select e.id, a.id from relay.apps a
+        join relay.routes r on r.app_id = a.id
+        join relay.events e on e.source_id = r.source_id
+       where a.id = ${target.missedBy} and ${missing}
+       order by e.received_at`;
+  }
+  if ("eventIds" in target && target.appId && target.eventIds.length) {
+    return sql`
+      select e.id, a.id from relay.apps a, relay.events e
+       where a.id = ${target.appId} and e.id in ${sql(target.eventIds)} and ${missing}
+       order by e.received_at`;
+  }
+  return null;
+}
+
 /** How many deliveries a replay would send, so it can be shown before doing it. */
 export async function countReplay(sql: Sql, target: Target): Promise<number> {
   const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from (${selection(sql, target)}) as s`;
-  return n;
+  const missing = unsent(sql, target);
+  if (!missing) return n;
+  const [{ m }] = await sql<{ m: number }[]>`select count(*)::int as m from (${missing}) as s`;
+  return n + m;
 }
 
 /**
@@ -54,6 +85,12 @@ export async function replay(sql: Sql, target: Target): Promise<number> {
       update relay.deliveries set status = 'pending', tries = 0, next_trigger = 'replay', next_attempt_at = now(),
              delivered_at = null, failed_at = null
        where id in (${selection(tx, target)}) and status <> 'sending'`;
-    return result.count;
+    const missing = unsent(tx, target);
+    if (!missing) return result.count;
+    const added = await tx`
+      insert into relay.deliveries (event_id, app_id, next_trigger)
+      select id, app_id, 'replay' from (${missing}) as s (id, app_id)
+      on conflict (event_id, app_id) do nothing`;
+    return result.count + added.count;
   });
 }

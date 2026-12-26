@@ -7,7 +7,7 @@ import { Ledger } from "../../ui";
 
 export const metadata = { title: "Events · Missing Events" };
 
-const WORDS: Record<Status, string> = { waiting: "Waiting", failed: "Gave up", delivered: "Delivered", held: "Set aside" };
+const WORDS: Record<Status, string> = { waiting: "Waiting", failed: "Gave up", delivered: "Delivered", held: "Set aside", nowhere: "No app" };
 
 export default async function Events({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
@@ -65,10 +65,10 @@ export default async function Events({ searchParams }: { searchParams: Promise<R
         <button type="submit">Show</button>
         {filtered && <Link href="/events">Clear</Link>}
       </form>
-      {params.sent && <p role="status" className="notice">{params.sent} queued to send again.</p>}
+      {params.sent && <p role="status" className="notice">{params.sent} queued to send.</p>}
       <p className="muted">
         {total} {total === 1 ? "event" : "events"}
-        {filtered && filter.status !== "held" && total > 0 && (
+        {filtered && filter.status !== "held" && filter.status !== "nowhere" && total > 0 && (
           <> · <Link href={`/replay?${all}`}>Send all matching again…</Link></>
         )}
       </p>

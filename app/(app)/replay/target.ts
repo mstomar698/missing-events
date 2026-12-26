@@ -8,6 +8,7 @@ const many = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [
 
 /** Turns a /replay address into what should be sent. */
 export function readTarget(params: Params): Target {
+  if (one(params.missed)) return { missedBy: one(params.missed)! };
   if (one(params.outage)) return { outageId: Number(one(params.outage)), unfinishedOnly: one(params.unfinished) === "1" };
   if (one(params.all) === "1") {
     return {

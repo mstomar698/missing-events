@@ -77,6 +77,44 @@ describe("replay", () => {
   });
 });
 
+describe("an app that was never sent an event", () => {
+  async function lateApp() {
+    const id = await addApp(sql, source, server.url);
+    await sql`delete from relay.routes where app_id = ${id}`;
+    return id;
+  }
+
+  it("can be sent one event that had nowhere to go", async () => {
+    const id = await lateApp();
+    const event = await post("evt_1");
+    const target = { eventIds: [event], appId: id };
+
+    expect(await countReplay(sql, target)).toBe(1);
+    expect(await replay(sql, target)).toBe(1);
+    await runWorker(sql);
+
+    expect(server.seen.map((s) => s.id)).toEqual([event]);
+    expect((await sql`select status from relay.deliveries where app_id = ${id}`)[0].status).toBe("delivered");
+  });
+
+  it("can be sent what arrived from its sources before it was added, once", async () => {
+    await post("evt_1");
+    await post("evt_2");
+    const id = await lateApp();
+    await sql`insert into relay.routes (source_id, app_id) values (${source}, ${id})`;
+    const other = await addSource(sql, "stripe");
+    const elsewhere = stripeRequest("evt_other");
+    await ingest(sql, other, elsewhere.headers, elsewhere.body);
+
+    expect(await countReplay(sql, { missedBy: id })).toBe(2);
+    expect(await replay(sql, { missedBy: id })).toBe(2);
+    expect(await replay(sql, { missedBy: id })).toBe(0);
+    await runWorker(sql);
+
+    expect(server.seen).toHaveLength(2);
+  });
+});
+
 describe("outage report", () => {
   it("counts the customers caught, keeps unknown ones separate, and tracks recovery", async () => {
     const app = await addApp(sql, source, server.url, { concurrency: 1 });

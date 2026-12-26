@@ -1,6 +1,7 @@
+import Link from "next/link";
 import { Notices } from "@/app/notices";
 import { db } from "@/lib/db";
-import { listApps } from "@/lib/queries";
+import { listApps, missedByApp } from "@/lib/queries";
 import { Refresh } from "../../refresh";
 import { AppState } from "../../ui";
 import { createApp, pause, resume, saveApp } from "./actions";
@@ -53,12 +54,14 @@ function Fields({ app, sources, chosen }: {
   );
 }
 
-export default async function Apps({ searchParams }: { searchParams: Promise<{ done?: string; error?: string }> }) {
+export default async function Apps({ searchParams }: { searchParams: Promise<{ done?: string; error?: string; sent?: string }> }) {
+  const params = await searchParams;
   const sql = db();
-  const [apps, sources, routes] = await Promise.all([
+  const [apps, sources, routes, missed] = await Promise.all([
     listApps(sql),
     sql<Source[]>`select id, name from relay.sources order by name`,
     sql<{ source_id: string; app_id: string }[]>`select source_id, app_id from relay.routes`,
+    missedByApp(sql),
   ]);
 
   return (
@@ -66,7 +69,8 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
       <Refresh />
       <h1>Apps</h1>
       <p className="muted">Where events are delivered. Each app has its own queue, so a slow one does not delay the rest.</p>
-      <Notices {...await searchParams} />
+      <Notices {...params} />
+      {params.sent && <p role="status" className="notice">{params.sent} queued to send.</p>}
       {apps.map((app) => (
         <section key={app.id} className="panel">
           <div className="panel-head">
@@ -75,6 +79,12 @@ export default async function Apps({ searchParams }: { searchParams: Promise<{ d
           </div>
           <p className="mono">{app.url}</p>
           <p className="muted">{app.delivered} delivered · {app.waiting} waiting · {app.failed} gave up</p>
+          {missed.has(app.id) && (
+            <p>
+              {missed.get(app.id)} earlier {missed.get(app.id) === 1 ? "event" : "events"} from its sources never went to it.{" "}
+              <Link href={`/replay?missed=${app.id}&back=/apps`}>Send them…</Link>
+            </p>
+          )}
           <div className="actions">
             {app.state === "up" ? (
               <form action={pause}><input type="hidden" name="id" value={app.id} /><button>Pause</button></form>

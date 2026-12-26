@@ -29,8 +29,16 @@ export default async function EventPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ sent?: string }>;
 }) {
-  const event = await eventDetail(db(), (await params).id);
+  const sql = db();
+  const event = await eventDetail(sql, (await params).id);
   if (!event) notFound();
+  const others =
+    event.status === "accepted" && !event.trimmedAt
+      ? await sql<{ id: string; name: string }[]>`
+          select id, name from relay.apps a
+           where not exists (select 1 from relay.deliveries d where d.event_id = ${event.id} and d.app_id = a.id)
+           order by name`
+      : [];
   const { sent } = await searchParams;
 
   const amount = money(event.amountMinor, event.currency);
@@ -45,7 +53,7 @@ export default async function EventPage({
       <div className="split">
         <div>
           <h2>Where it went</h2>
-          {sent && <p role="status" className="notice">{sent} queued to send again.</p>}
+          {sent && <p role="status" className="notice">{sent} queued to send.</p>}
           {event.deliveries.length === 0 && <p>It has not been sent anywhere.</p>}
           {event.deliveries.map((d) => (
             <section key={d.id} className="panel">
@@ -82,6 +90,17 @@ export default async function EventPage({
               )}
             </section>
           ))}
+
+          {others.length > 0 && (
+            <p className="muted">
+              Never sent to:{" "}
+              {others.map((a) => (
+                <span key={a.id}>
+                  <Link href={`/replay?id=${event.id}&app=${a.id}&back=/events/${event.id}`}>Send to {a.name}…</Link>{" "}
+                </span>
+              ))}
+            </p>
+          )}
 
           <h2>What arrived</h2>
           {event.trimmedAt ? (

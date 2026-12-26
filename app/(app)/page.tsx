@@ -5,7 +5,7 @@ import { Refresh } from "../refresh";
 import { AppState, Balance, Ledger, OutageTable, Time } from "../ui";
 
 export default async function Overview() {
-  const { alerts, apps, recent, counts, overdueSeconds, outages } = await overview(db());
+  const { alerts, apps, recent, counts, overdueSeconds, outages, nowhere } = await overview(db());
   const sum = (key: "delivered" | "waiting" | "failed") => apps.reduce((total, a) => total + a[key], 0);
   const delivered = sum("delivered");
   const waiting = sum("waiting");
@@ -18,7 +18,9 @@ export default async function Overview() {
       ? "Recovering on its own"
       : waiting > 0
         ? `${waiting} ${waiting === 1 ? "delivery is" : "deliveries are"} on the way`
-        : "Everything received is accounted for";
+        : nowhere > 0
+          ? `${nowhere} ${nowhere === 1 ? "event has" : "events have"} not gone to any app`
+          : "Everything received is accounted for";
 
   return (
     <>
@@ -27,6 +29,11 @@ export default async function Overview() {
       <p className="muted">
         {counts.accepted} events accepted in the last 24 hours
         {counts.held > 0 && `, ${counts.held} set aside for a bad signature`}.
+        {nowhere > 0 && (
+          <>
+            {" "}<Link href="/events?status=nowhere">{nowhere} went to no app</Link>.
+          </>
+        )}
       </p>
 
       <Balance

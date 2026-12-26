@@ -16,13 +16,13 @@ export default async function ReplayPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <h1>Send again</h1>
+      <h1>{params.missed ? "Send earlier events" : "Send again"}</h1>
       {count === 0 ? (
         <p>There is nothing to send. Events that are being sent right now, or were set aside, are left out.</p>
       ) : (
         <>
           <p>
-            This will make <strong>{count}</strong> {count === 1 ? "delivery" : "deliveries"} again. Each keeps its event ID,
+            This will make <strong>{count}</strong> {count === 1 ? "delivery" : "deliveries"}. Each carries its event ID,
             so an app that already handled it can skip it.
           </p>
           <form action={sendAgain}>

@@ -43,6 +43,17 @@ export async function listApps(sql: Sql) {
      group by a.id order by a.name`;
 }
 
+/** For each app, how many events from its sources it was never sent. */
+export async function missedByApp(sql: Sql) {
+  const rows = await sql<{ appId: string; missed: number }[]>`
+    select r.app_id as "appId", count(*)::int as missed
+      from relay.routes r join relay.events e on e.source_id = r.source_id
+     where e.status = 'accepted' and e.body_trimmed_at is null
+       and not exists (select 1 from relay.deliveries d where d.event_id = e.id and d.app_id = r.app_id)
+     group by r.app_id`;
+  return new Map(rows.map((r) => [r.appId, r.missed]));
+}
+
 export async function openAlerts(sql: Sql) {
   return sql<Alert[]>`
     select id, kind, target_id as "targetId", message, opened_at as "openedAt", notify_error as "notifyError"
@@ -92,7 +103,7 @@ export async function listEvents(sql: Sql, filter: EventFilter, page = 1, size =
 }
 
 export async function overview(sql: Sql) {
-  const [alerts, apps, recent, [counts], [late], outages] = await Promise.all([
+  const [alerts, apps, recent, [counts], [late], outages, [{ nowhere }]] = await Promise.all([
     openAlerts(sql),
     listApps(sql),
     listEvents(sql, {}, 1, 8),
@@ -105,8 +116,10 @@ export async function overview(sql: Sql) {
         from relay.deliveries d join relay.apps a on a.id = d.app_id
        where d.status = 'pending' and a.state = 'up' and d.next_attempt_at <= now()`,
     listOutages(sql, 3),
+    sql<{ nowhere: number }[]>`
+      select count(*)::int as nowhere from relay.events e where true ${where(sql, { status: "nowhere" })}`,
   ]);
-  return { alerts, apps, recent: recent.rows, counts, overdueSeconds: late.seconds ?? 0, outages };
+  return { alerts, apps, recent: recent.rows, counts, overdueSeconds: late.seconds ?? 0, outages, nowhere };
 }
 
 export type Attempt = {
