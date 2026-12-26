@@ -56,3 +56,17 @@ Quoting the two lines of the agent's report it replies to, then the request.
 ### 9. 2026-12-26, approving an Opus agent in place of Fable
 
 > yes please do that, then start fixing the findings
+
+### 10. 2026-12-26, after the review fixes
+
+> ask mayank form product here then from arch write multiple docs and refer them in arch start witha  centralized diagram in arch for the whoel pipeline
+
+The agent then asked four questions for `PRODUCT.md` as multiple choice, with a
+free-text option. The options picked:
+
+- Why Ledger: all four offered (reads like a record; clean like Stripe; holds
+  many events; apps side by side).
+- Still to change: overview hierarchy.
+- Build next: all four offered (gap check; processing receipts; real-world
+  alerts; managing sources and apps).
+- Hours spent: 5 to 10.

@@ -87,3 +87,7 @@ Results from the deployed app, including a failed run, are in
   renamed.
 - Alerts have not been tried against a real Slack or Discord channel.
 - Supabase's free plan pauses a project after a quiet week.
+
+## Hours spent
+
+Roughly 5 to 10.
