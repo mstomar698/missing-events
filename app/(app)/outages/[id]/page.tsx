@@ -1,12 +1,31 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { splitOrders } from "@/lib/orders";
 import { outageReport } from "@/lib/outage";
 import { Refresh } from "../../../refresh";
 import { Badge, Balance, lasted, money, Time } from "../../../ui";
 import { CopyList } from "./copy";
 
 export const metadata = { title: "Outage · Missing Events" };
+
+type Order = { reference: string; amountMinor: number | null; currency: string | null };
+const list = (orders: Order[]) =>
+  orders.map((o) => [o.reference, money(o.amountMinor, o.currency)].filter(Boolean).join(" ")).join(", ");
+
+function Orders({ first, rest }: { first: Order[]; rest: Order[] }) {
+  return (
+    <>
+      {list(first)}
+      {rest.length > 0 && (
+        <details className="more">
+          <summary>+ {rest.length} more</summary>
+          {list(rest)}
+        </details>
+      )}
+    </>
+  );
+}
 
 export default async function OutagePage({
   params,
@@ -86,7 +105,7 @@ export default async function OutagePage({
               <tr key={c.customer}>
                 <td className="main"><Link href={`/events?q=${encodeURIComponent(c.customer)}`}>{c.customer}</Link></td>
                 <td>
-                  {c.references.map((r) => [r.reference, money(r.amountMinor, r.currency)].filter(Boolean).join(" ")).join(", ")}
+                  <Orders {...splitOrders(c.references, needle)} />
                 </td>
                 <td>
                   {c.failed > 0 && <Badge tone="bad">{c.failed} gave up</Badge>}
