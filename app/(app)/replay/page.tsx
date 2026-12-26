@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { db } from "@/lib/db";
 import { countReplay } from "@/lib/replay";
 import { sendAgain } from "./actions";

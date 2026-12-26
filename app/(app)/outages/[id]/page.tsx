@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { splitOrders } from "@/lib/orders";

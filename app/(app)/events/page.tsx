@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { db } from "@/lib/db";
 import { type EventFilter, type Status, STATUSES } from "@/lib/filters";
 import { listApps, listEvents, PAGE_SIZE } from "@/lib/queries";

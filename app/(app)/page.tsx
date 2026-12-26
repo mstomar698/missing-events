@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { db } from "@/lib/db";
 import { headline } from "@/lib/headline";
 import { needs } from "@/lib/needs";

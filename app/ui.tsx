@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import type { DeliveryStatus, EventRow, OutageRow } from "@/lib/queries";
 import { appWord, deliveryWord } from "@/lib/words";
 import { LocalTime } from "./local-time";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { Notices } from "@/app/notices";
 import { db } from "@/lib/db";
 import { listApps, missedByApp } from "@/lib/queries";

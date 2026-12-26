@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/app/link";
 import { Notices } from "@/app/notices";
 import { MODES, receivers } from "@/lib/bench";
 import { db } from "@/lib/db";
