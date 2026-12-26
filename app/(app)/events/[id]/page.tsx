@@ -1,20 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { preview, stillMoving } from "@/lib/payload";
 import { type Attempt, eventDetail } from "@/lib/queries";
 import { Refresh } from "../../../refresh";
 import { Badge, DeliveryBadge, money, Time } from "../../../ui";
 
 export const metadata = { title: "Event · Missing Events" };
-
-function pretty(body: Buffer) {
-  const text = body.toString("utf8");
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
-}
 
 function summary(a: Attempt) {
   if (a.outcome === null) return "Waiting for an answer";
@@ -42,10 +34,11 @@ export default async function EventPage({
   const { sent } = await searchParams;
 
   const amount = money(event.amountMinor, event.currency);
+  const payload = preview(event.body);
 
   return (
     <>
-      <Refresh />
+      {stillMoving(event.deliveries) && <Refresh />}
       <p><Link href="/events">← Events</Link></p>
       <h1>{event.customer ?? event.reference ?? "No customer named"}{amount && ` · ${amount}`}</h1>
       <p className="muted">{event.type ?? "event"} from {event.source}</p>
@@ -107,7 +100,14 @@ export default async function EventPage({
           {event.trimmedAt ? (
             <p>The payload was removed after 14 days to save space.</p>
           ) : (
-            <pre tabIndex={0} aria-label="Payload">{pretty(event.body)}</pre>
+            <>
+              <pre tabIndex={0} aria-label="Payload">{payload.text}</pre>
+              {payload.cut && (
+                <p className="muted">
+                  This is the start of {payload.size}. <a href={`/events/${event.id}/payload`}>See it all</a>.
+                </p>
+              )}
+            </>
           )}
           <details>
             <summary>Headers</summary>
