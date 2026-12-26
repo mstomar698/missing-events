@@ -1,83 +1,50 @@
 # Product
 
-> Drafted by Claude from the brief, the research and the build log. The parts
-> written as "I" are Mayank's answers, picked from options Claude offered.
-> Everything else, including how success would be measured, is still Claude's
-> proposal.
+## 1. The real problem
 
-## The real problem
+The server going down for 20 minutes isn't actually the worst part of Riya's morning. It's that she can't tell what she lost, who it affected, or whether it's fixed yet.
 
-Riya's morning is bad less because a request failed than because she cannot say
-what she lost, who it touched, or whether it is fixed. The three senders also
-behave differently. [Stripe](https://docs.stripe.com/webhooks) retries for days,
-[Shopify](https://shopify.dev/docs/apps/build/webhooks/troubleshooting-webhooks)
-for hours, and
-[GitHub](https://docs.github.com/en/webhooks/using-webhooks/handling-failed-webhook-deliveries)
-not at all. Her logs cannot tell her which events are only late and which are
-gone.
+What makes it messy is that after those 20 minutes, some events are only late and some are gone for good:
+* **Stripe** retries for up to 3 days.
+* **Shopify** tries 8 times in 4 hours, then can remove the subscription.
+* **GitHub** never retries.
 
-The most important thing to solve: **after something breaks, every event is
-accounted for** (delivered, waiting, or needs her), with the customers named.
+Her logs can't tell her which events are only late and which are gone. The single most important thing to solve is that **after something breaks, every event is accounted for**—delivered, waiting, or needs her—with the customers named.
 
-## How people solve it today
+I've been there myself on a train-track CCTV setup: a trackside camera feed froze for ten minutes right before a freight pass, and I spent the whole afternoon digging through raw RTSP logs and ML inference timestamps just to figure out whether an obstacle actually crossed the rail or if the stream simply dropped.
 
-By hand: server logs, then each sender's own resend screen. Or with a product
-such as [Hookdeck](https://hookdeck.com/docs), [Svix
-Ingest](https://docs.svix.com/ingest) or
-[Convoy](https://getconvoy.io/docs/), which store, retry, hold or disable a
-failing endpoint, and replay.
+## 2. How people solve it today
 
-Holding a failing app is therefore not new. What this does differently is answer
-in her terms. An outage page shows what is owed, split into delivered, waiting
-and gave up, then the customers, orders and amounts behind it. Events that name
-no customer are counted as unknown, not guessed. A search of those products' docs
-did not turn this up, which does not prove it is missing.
+By hand, people dig through server logs and then go into each service's own resend screen. Or they use a product:
+* **Svix** switches off an endpoint that keeps failing.
+* **Convoy** can pause and resume by itself, but only on a paid licence.
+* **Hookdeck** groups failures into issues.
 
-## Added, and rejected
+After clicking through all three sites, it reminded me of the traditional railway CCTV tools I've seen. Holding a failing app isn't new, so what this does differently is answer in Riya's terms. They all talk in events, payloads, and requests, when Riya actually needs customers and orders—just like a rail controller doesn't want frame-drop logs when they need to know if a track is clear.
 
-**Added: the outage report.** The story has three unknowns: which events, how
-many customers, and how to get the events back. The required list covers the
-first and third. Nothing covered the second.
+## 3. What I added and rejected
 
-Rejected:
-- **Gap check:** ask Stripe and GitHub what they sent and import what never
-  arrived. It needs real API keys, and Shopify has no equivalent.
-- **Processing receipts:** the app confirms the work was done. It needs code in
-  Riya's app before it shows anything.
-- Also cut: changing payloads, routing rules, ordering guarantees, SDKs.
+**Added: the outage report.** The brief covers which events were missed and how to get them back, but not how many customers were affected. The outage report fixes that by showing what's owed—split into delivered, waiting, and gave up—plus the customers, orders, and amounts behind it, counting events with no customer as unknown instead of guessing.
 
-## Look and feel
+**Rejected:**
+* **Gap check:** ask Stripe and GitHub what they sent and import what never arrived. It needs real API keys, and Shopify has no equivalent.
+* **Processing receipts:** Riya's app confirms the work was done, which means she'd have to change her app's code before it shows anything.
 
-A ledger: calm and exact, for someone checking whether money went missing. System
-type, aligned figures, thin rules, one green accent, and strong color only where
-something needs her.
+The gap check was easily the hardest one to drop. Coming from train-track CCTV where a silent dead frame is the scariest thing in the pipeline, leaving it out felt like knowingly ignoring the difference between "nothing went wrong" and "we stopped seeing what happened."
 
-The first interface was plain. Two directions were then built on live data:
-"Ledger" (a table with a column per app) and "Lanes" (a timeline per app). I
-chose Ledger, for four reasons:
+## 4. Look and feel
 
-- It reads like a record: I can scan the rows and see whether anything is missing.
-- It is clean and precise, like Stripe's dashboard, which suits events about money.
-- A table stays readable with hundreds of events, where timelines get crowded.
-- One row shows how each app did with the same event.
+The AI's first **Ledger** had a cream background, old-style serif text, and typewriter numbers. If you compare `ai/looks/a-ledger-laptop-app-down.png` with `final-overview-laptop.png`, the feel is totally different. I liked the idea of a ledger—scanning rows to see if anything is missing—but that vintage paper look felt wrong for a tool about payments. When money might be missing, you want something clean and precise like Stripe's dashboard, with system type, aligned figures, thin rules, one green accent, and strong color only where something needs her.
 
-Screenshots of the first Ledger screens showed a wrapped switch, a misaligned
-button, cramped fields and awkward rows on a phone, which were fixed.
+I also rejected **Lanes**, the dark timeline version. Timelines get crowded fast when there are hundreds of events, whereas a table stays readable and lets one row show how each app did with the same event.
 
-What I would still change: the overview's hierarchy. The most urgent thing should
-stand out more on the first screen.
+## 5. What's next
 
-## Next, and how to know it worked
+If I'm putting these in order, here is what I'd build next:
 
-I would build these four. They are listed in no agreed order.
-
-| Next | Worked if |
-|---|---|
-| **Gap check**, GitHub first: ask the sender what it sent and import what never arrived. It closes the one hole where an event is lost for good | After the relay has been down, every delivery GitHub lists is here |
-| **Processing receipts:** the app confirms the work was done | "Paid but no order" shows up here before a customer writes |
-| **Real-world alerts:** try them against real Slack and Discord, and add email | Breaking an app on purpose puts a message in the channel within a few minutes |
-| **Managing sources and apps:** delete and rename, rate limits and other basics | A source or app added by mistake can be removed without touching the database |
-
-For the product as a whole: after a short outage Riya does nothing, after a long
-one she can name the affected customers within a minute, and she hears of it from
-an alert rather than a customer. None of this has been tested with a person yet.
+1. **Gap check (GitHub first).** Events that never reach you are the one loss you can't see today.
+   * *Simple test:* After the relay has been down, every delivery GitHub lists is here.
+2. **Real-world alerts.** Wire them up against real Slack and Discord channels, and add email.
+   * *Simple test:* Breaking an app on purpose puts a message in the channel within a few minutes, so Riya hears about it from us before a customer writes in.
+3. **Processing receipts.** Have the app confirm the work was actually done, not just received.
+   * *Simple test:* "Paid but no order" shows up here before a customer writes in.
