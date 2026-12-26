@@ -22,6 +22,7 @@ MINE = PROJECT.parents[1]
 OWN_GITHUB = "mstomar698"
 
 PATTERNS = [
+    ("token", r"\bwhsec_[A-Za-z0-9+/=]{24,}"),
     ("token", r"\bgh[opsur]_[A-Za-z0-9]{20,}"),
     ("token", r"\bgithub_pat_\w{20,}"),
     ("token", r"\b(?:sk|rk)[-_][A-Za-z0-9_-]{16,}"),
