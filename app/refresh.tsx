@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { isEditing } from "@/lib/editing";
 
 /** A tab nobody has touched for this long is re-read less often, to save the free plan's allowance. */
 const IDLE_AFTER_MS = 5 * 60_000;
@@ -18,8 +19,11 @@ export function Refresh({ seconds = 5 }: { seconds?: number }) {
     for (const sign of signs) window.addEventListener(sign, touch, { passive: true });
 
     const timer = setInterval(() => {
-      // Not while someone is ticking boxes or typing: that would disturb them.
-      if (document.hidden || document.querySelector("input:checked, input:focus, textarea:focus")) return;
+      // Not while someone is selecting rows or editing a form: that would disturb them.
+      const fields = document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        "form input, form select, form textarea",
+      );
+      if (document.hidden || isEditing(fields, document.activeElement)) return;
       if (Date.now() - touched > IDLE_AFTER_MS && Date.now() - read < IDLE_EVERY_MS) return;
       read = Date.now();
       router.refresh();
