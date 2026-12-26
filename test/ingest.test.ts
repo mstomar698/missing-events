@@ -67,6 +67,24 @@ describe("ingest", () => {
     expect(await count(source, "accepted")).toBe(100);
   });
 
+  it("keeps every event when held requests are released twice at the same moment", async () => {
+    const source = await addSource(sql);
+    const app = await withApp(source);
+    await sql`update relay.sources set secret = 'wrong' where id = ${source}`;
+    for (const n of [1, 2, 3, 4, 5]) {
+      const r = stripeRequest(`evt_twice_${n}`);
+      await ingest(sql, source, r.headers, r.body);
+    }
+    await sql`update relay.sources set secret = 'whsec_test' where id = ${source}`;
+
+    const [one, two] = await Promise.all([releaseHeld(sql, source), releaseHeld(sql, source)]);
+
+    expect(one.released + two.released).toBe(5);
+    expect(await count(source, "accepted")).toBe(5);
+    const [{ n }] = await sql`select count(*)::int as n from relay.deliveries where app_id = ${app}`;
+    expect(n).toBe(5);
+  });
+
   it("sets a badly signed request aside, and a forged one cannot shadow the real event", async () => {
     const source = await addSource(sql);
     await withApp(source);

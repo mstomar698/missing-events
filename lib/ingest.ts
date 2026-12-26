@@ -108,6 +108,25 @@ async function hold(sql: Sql, source: Source, headers: Headers, body: Buffer, re
   return { status: 401, outcome: "held", eventId: id, reason };
 }
 
+/** Accepts one held request, unless someone else just did or the real event arrived meanwhile. */
+function release(sql: Sql, sourceId: string, id: string, providerEventId: string | null) {
+  return sql.begin(async (tx) => {
+    // A second release of the same request waits here, then finds nothing held.
+    const [mine] = await tx`select 1 from relay.events where id = ${id} and status = 'held' for update`;
+    if (!mine) return false;
+    const [twin] = await tx`
+      select 1 from relay.events where source_id = ${sourceId} and status = 'accepted'
+         and provider_event_id = ${providerEventId}`;
+    if (twin) {
+      await tx`delete from relay.events where id = ${id}`;
+      return false;
+    }
+    await tx`update relay.events set status = 'accepted', held_reason = null where id = ${id}`;
+    await queue(tx, id, sourceId);
+    return true;
+  });
+}
+
 /**
  * Re-checks set-aside requests, for example after a wrong secret was fixed, and
  * delivers the ones that now pass.
@@ -117,28 +136,26 @@ export async function releaseHeld(sql: Sql, sourceId: string): Promise<{ release
     select id, name, kind, secret, id_header from relay.sources where id = ${sourceId}`;
   if (!source) return { released: 0, stillHeld: 0 };
 
-  const held = await sql<{ id: string; headers: Headers; body: Buffer; provider_event_id: string | null }[]>`
-    select id, headers, body, provider_event_id from relay.events
-     where source_id = ${sourceId} and status = 'held' order by received_at`;
+  const held = await sql<{ id: string }[]>`
+    select id from relay.events where source_id = ${sourceId} and status = 'held' order by received_at`;
   let released = 0;
   let stillHeld = 0;
-  for (const event of held) {
+  // One payload at a time: together they may not fit in memory.
+  for (const { id } of held) {
+    const [event] = await sql<{ headers: Headers; body: Buffer; provider_event_id: string | null }[]>`
+      select headers, body, provider_event_id from relay.events where id = ${id} and status = 'held'`;
+    if (!event) continue;
     if (!verify(source.kind, source.secret, event.headers, event.body, null).ok) {
       stillHeld++;
       continue;
     }
-    await sql.begin(async (tx) => {
-      const [twin] = await tx`
-        select 1 from relay.events where source_id = ${sourceId} and status = 'accepted'
-           and provider_event_id = ${event.provider_event_id}`;
-      if (twin) {
-        await tx`delete from relay.events where id = ${event.id}`;
-        return;
-      }
-      await tx`update relay.events set status = 'accepted', held_reason = null where id = ${event.id}`;
-      await queue(tx, event.id, sourceId);
-      released++;
-    });
+    try {
+      if (await release(sql, sourceId, id, event.provider_event_id)) released++;
+    } catch (error) {
+      // The sender's own retry was accepted between the check and the update.
+      if ((error as { code?: string }).code !== "23505") throw error;
+      await sql`delete from relay.events where id = ${id} and status = 'held'`;
+    }
   }
   if (stillHeld === 0) {
     await sql`
