@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { headline } from "@/lib/headline";
+import { needs } from "@/lib/needs";
 import { overview } from "@/lib/queries";
 import { Refresh } from "../refresh";
 import { AppState, Balance, Ledger, OutageTable, Time } from "../ui";
@@ -11,8 +12,6 @@ export default async function Overview() {
   const delivered = sum("delivered");
   const waiting = sum("waiting");
   const failed = sum("failed");
-  const open = outages.find((o) => !o.endedAt);
-
   // Down apps are told apart: they are holding, not retrying each delivery.
   const retrying = apps.filter((a) => a.state === "up").reduce((total, a) => total + a.retrying, 0);
   const title = headline({ alerts: alerts.length, down: apps.some((a) => a.state === "down"), retrying, waiting, nowhere });
@@ -21,6 +20,33 @@ export default async function Overview() {
     <>
       <Refresh />
       <h1>{title}</h1>
+      {needs(alerts, outages).map(({ alert, outage, urgent }) => (
+        <div key={outage ? `outage-${outage.id}` : `alert-${alert!.id}`} className={`need ${urgent ? "bad" : "wait"}`}>
+          {outage ? (
+            <>
+              <p>
+                <strong>
+                  {outage.app} {outage.appState === "paused" ? "is paused after failing" : "is not accepting events"}
+                </strong>{" "}
+                since <Time at={outage.startedAt} />. At the start {outage.reason.replace(/\.$/, "")}.
+              </p>
+              <p>
+                {outage.customers} {outage.customers === 1 ? "customer" : "customers"} affected. Events are held and will be
+                sent when {outage.appState === "paused" ? "you resume it" : "it answers again"}.{" "}
+                <Link href={`/outages/${outage.id}`}>See who →</Link>
+              </p>
+            </>
+          ) : (
+            <p>
+              {alert!.message} <span className="muted">Since <Time at={alert!.openedAt} />.</span>
+            </p>
+          )}
+          {alert?.notifyError && <p className="error">The alert could not be sent: {alert.notifyError}</p>}
+        </div>
+      ))}
+      {overdueSeconds > 60 && (
+        <p className="error">Sending is behind: the oldest delivery was due {Math.round(overdueSeconds / 60)} min ago.</p>
+      )}
       <p className="muted">
         {counts.accepted} events accepted in the last 24 hours
         {counts.held > 0 && `, ${counts.held} set aside for a bad signature`}.
@@ -37,26 +63,6 @@ export default async function Overview() {
         waiting={{ label: "Waiting", value: waiting, href: "/events?status=waiting" }}
         failed={{ label: "Gave up", value: failed, href: "/events?status=failed" }}
       />
-
-      {alerts.length > 0 && (
-        <ul className="problems">
-          {alerts.map((a) => (
-            <li key={a.id}>
-              {a.message} <span className="muted">Since <Time at={a.openedAt} />.</span>
-              {a.notifyError && <span className="error"> The alert could not be sent: {a.notifyError}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {open && (
-        <Link className="banner" href={`/outages/${open.id}`}>
-          {open.app} has not been accepting events since <Time at={open.startedAt} />. {open.customers}{" "}
-          {open.customers === 1 ? "customer is" : "customers are"} affected. See who →
-        </Link>
-      )}
-      {overdueSeconds > 60 && (
-        <p className="error">Sending is behind: the oldest delivery was due {Math.round(overdueSeconds / 60)} min ago.</p>
-      )}
 
       <h2>Your apps</h2>
       {apps.length === 0 ? (
@@ -91,7 +97,7 @@ export default async function Overview() {
       {outages.length > 0 && (
         <>
           <h2>Recent outages</h2>
-          <OutageTable outages={outages} />
+          <OutageTable outages={outages.slice(0, 3)} />
           <p><Link href="/outages">All outages</Link></p>
         </>
       )}

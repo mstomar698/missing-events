@@ -124,8 +124,9 @@ table.list td a { font-weight: 500; }
 .problems { margin: 1.25rem 0; padding: 0; list-style: none; border: 1px solid #f1c4bf; border-radius: var(--radius); background: var(--bad-wash); }
 .problems li { padding: 0.7rem 1rem; border-top: 1px solid #f1c4bf; }
 .problems li:first-child { border-top: 0; }
-.banner:hover { text-decoration: underline; }
-.banner { display: block; text-decoration: none; margin: 1.25rem 0; padding: 0.7rem 1rem; border: 1px solid #efd59f; border-radius: var(--radius); background: var(--wait-wash); color: var(--ink); font-weight: 500; }
+.need { margin: 0.75rem 0; padding: 0.7rem 1rem; border: 1px solid #f1c4bf; border-radius: var(--radius); background: var(--bad-wash); }
+.need.wait { border-color: #efd59f; background: var(--wait-wash); }
+.need p { margin: 0; }
 
 /* Filters as tabs */
 .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 1rem 0 0; border-bottom: 1px solid var(--line); }

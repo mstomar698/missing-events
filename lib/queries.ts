@@ -65,7 +65,10 @@ export async function openAlerts(sql: Sql) {
 
 export type OutageRow = {
   id: number;
+  appId: string;
   app: string;
+  appState: "up" | "down" | "paused";
+  reason: string;
   startedAt: Date;
   endedAt: Date | null;
   events: number;
@@ -75,7 +78,7 @@ export type OutageRow = {
 
 export async function listOutages(sql: Sql, limit = 50) {
   return sql<OutageRow[]>`
-    select o.id, a.name as app, o.started_at as "startedAt", o.ended_at as "endedAt",
+    select o.id, a.id as "appId", a.name as app, a.state as "appState", o.reason, o.started_at as "startedAt", o.ended_at as "endedAt",
            count(d.id)::int as events,
            count(d.id) filter (where d.status <> 'delivered')::int as unfinished,
            count(distinct lower(e.customer))::int as customers
@@ -84,7 +87,7 @@ export async function listOutages(sql: Sql, limit = 50) {
       left join relay.outage_deliveries od on od.outage_id = o.id
       left join relay.deliveries d on d.id = od.delivery_id
       left join relay.events e on e.id = d.event_id
-     group by o.id, a.name
+     group by o.id, a.id
      order by (o.ended_at is null) desc, o.started_at desc
      limit ${limit}`;
 }
@@ -119,7 +122,8 @@ export async function overview(sql: Sql) {
       select extract(epoch from now() - min(d.next_attempt_at))::int as seconds
         from relay.deliveries d join relay.apps a on a.id = d.app_id
        where d.status = 'pending' and a.state = 'up' and d.next_attempt_at <= now()`,
-    listOutages(sql, 3),
+    // Open ones are listed first, so none that is open is cut off.
+    listOutages(sql, 20),
     sql<{ nowhere: number }[]>`
       select count(*)::int as nowhere from relay.events e where true ${where(sql, { status: "nowhere" })}`,
   ]);
