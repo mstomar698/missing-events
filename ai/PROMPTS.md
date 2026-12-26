@@ -138,3 +138,9 @@ pasted in.
 
 The last one came with a screenshot of an event held for a down app and labelled
 "Waiting".
+
+### 13. 2026-12-26, when the demo recording started
+
+> ok all fixes done or anything still left?
+
+> ok I am starting demo recording for this project, please dont depoy anything you can validate the stuff as you see fit later for now check the code and see if we missed anything then wrap up thanks

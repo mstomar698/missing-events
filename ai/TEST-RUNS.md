@@ -76,6 +76,20 @@ Migration `0004` applied, then deployed. `npm test`: 52 of 52.
 
 The test source and app made for these checks were deleted by SQL afterwards.
 
+## After the live-site review (2026-12-26)
+
+`npm test`: 88 of 88, on Postgres 17. Type check and build passed. Migrations
+`0005` to `0007` applied to the live database, then deployed.
+
+| Check | Where | Result |
+|---|---|---|
+| `npm run scenarios`, all eleven checks | Live | Pass (100 accepted in 9.1 s, 200 of 200 delivered) |
+| Headless browser sweep: empty state, Try it, an app answering 422, an outage and its recovery, Held for down and paused apps, long names and a 1.5 MB payload at 1280 and 390 px, refresh and loading behaviour | Local copy | Pass. One earlier run stopped because the script found no outage link on the overview; the link was there when looked at straight after, and it did not happen again. The only console error is the tampered request's 401 |
+| The same browser checks | Live | **Not run.** Mayank started recording the demo, so the live site was left alone |
+
+One wording change to the outage report of a paused app was committed after the
+deploy and is **not live**.
+
 ## Not yet checked
 
 - Brief test 4, using the product with no instructions on a laptop and a phone,
