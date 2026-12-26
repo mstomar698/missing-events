@@ -114,9 +114,11 @@ table.list td a { font-weight: 500; }
 
 /* State */
 .badge {
-  display: inline-block; margin: 0 0.3rem 0.2rem 0; padding: 0.05rem 0.45rem; border-radius: 5px; overflow-wrap: anywhere;
+  display: inline-block; margin: 0 0.3rem 0.2rem 0; padding: 0.05rem 0.45rem; border-radius: 5px; white-space: nowrap;
   font-size: 0.75rem; font-weight: 600; line-height: 1.5;
 }
+/* What an attempt got back can be a whole sentence. */
+.attempts .badge { white-space: normal; overflow-wrap: anywhere; }
 .badge.good { color: var(--good); background: var(--good-wash); }
 .badge.wait { color: var(--wait); background: var(--wait-wash); }
 .badge.bad { color: var(--bad); background: var(--bad-wash); }
