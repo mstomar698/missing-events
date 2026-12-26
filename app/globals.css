@@ -215,6 +215,14 @@ pre.response { max-height: 8rem; margin-bottom: 0; }
   .balance li + li > a::before, .balance li + li > div::before { content: attr(data-op); }
   .balance span { flex: 1; }
   .balance strong { font-size: 1.25rem; }
+  /* Four ways to behave, two to a row. */
+  .segmented { display: grid; grid-template-columns: 1fr 1fr; }
+  .segmented button { margin: -1px 0 0 -1px; }
+  .segmented button, .segmented button:first-of-type, .segmented button:last-of-type { border-radius: 0; }
+  .segmented button:first-of-type { margin-left: -1px; border-radius: 6px 0 0 0; }
+  .segmented button:nth-of-type(2) { border-radius: 0 6px 0 0; }
+  .segmented button:nth-of-type(3) { border-radius: 0 0 0 6px; }
+  .segmented button:last-of-type { border-radius: 0 0 6px 0; }
   table.list thead { display: none; }
   table.list, table.list tbody, table.list tr { display: block; }
   table.list tr { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--line); }
