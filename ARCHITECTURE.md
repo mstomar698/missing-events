@@ -1,9 +1,5 @@
 # Architecture
 
-> Drafted by Claude from the code and test runs, and updated after a second agent
-> reviewed it ([ai/REVIEW.md](ai/REVIEW.md)). This page and the files in `docs/`
-> have not yet been reviewed by Mayank.
-
 A Next.js app on Vercel and a Postgres database on Supabase. The database is both
 the record and the queue.
 
