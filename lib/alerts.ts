@@ -52,7 +52,7 @@ async function notify(sql: Sql): Promise<void> {
 
   // Claim first so two workers do not send the same alert. A claim only puts
   // off the next try (30 s, then doubling to an hour), so an alert whose send
-  // is cut short or refused is tried again, about 8 hours' worth in all.
+  // is cut short or refused is tried again, about 5 hours' worth in all.
   const due = await sql<{ id: number; message: string }[]>`
     update relay.alerts
        set notify_after = now() + make_interval(secs => least(30 * power(2, notify_attempts), 3600)),
