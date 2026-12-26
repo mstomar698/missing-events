@@ -8,6 +8,8 @@ export async function tidy(sql: Sql) {
     update relay.events e set body = ''::bytea, body_trimmed_at = now()
      where e.body_trimmed_at is null and e.status = 'accepted'
        and e.received_at < now() - make_interval(days => ${KEEP_PAYLOADS_DAYS})
+       -- Finished means some app was sent it. One that went nowhere may still be sent.
+       and exists (select 1 from relay.deliveries d where d.event_id = e.id)
        and not exists (select 1 from relay.deliveries d where d.event_id = e.id and d.status <> 'delivered')`;
   await sql`delete from relay.demo_received where received_at < now() - interval '2 days'`;
   const [{ scheduler }] = await sql`select to_regclass('cron.job_run_details') is not null as scheduler`;
