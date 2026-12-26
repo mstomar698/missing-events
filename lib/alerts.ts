@@ -2,6 +2,9 @@ import { fetch } from "undici";
 import type { Sql } from "./db.ts";
 import { outbound, urlProblem } from "./net.ts";
 
+/** Keep in step with work_due() in the database. */
+const MAX_TRIES = 12;
+
 /** Opens and closes alerts to match what is true now, then sends new ones. */
 export async function updateAlerts(sql: Sql): Promise<void> {
   // An app down longer than it was given to recover on its own.
@@ -10,7 +13,8 @@ export async function updateAlerts(sql: Sql): Promise<void> {
     select 'app_down', a.id,
            a.name || ' is not accepting events (' || o.reason || '). Events are being held and will be sent when it recovers.'
       from relay.outages o join relay.apps a on a.id = o.app_id
-     where o.ended_at is null and o.started_at <= now() - make_interval(secs => a.alert_after_s)
+     where a.state <> 'paused' and o.ended_at is null
+       and o.started_at <= now() - make_interval(secs => a.alert_after_s)
     on conflict (kind, target_id) where resolved_at is null do nothing`;
 
   // Events that used up their retries: one alert per app, not per event.
@@ -46,11 +50,16 @@ async function notify(sql: Sql): Promise<void> {
   const url = settings?.alert_webhook_url;
   if (!url || urlProblem(url)) return;
 
-  // Claim first so two workers do not send the same alert.
+  // Claim first so two workers do not send the same alert. A claim only puts
+  // off the next try (30 s, then doubling to an hour), so an alert whose send
+  // is cut short or refused is tried again, about 8 hours' worth in all.
   const due = await sql<{ id: number; message: string }[]>`
-    update relay.alerts set notified_at = now(), notify_attempts = notify_attempts + 1
+    update relay.alerts
+       set notify_after = now() + make_interval(secs => least(30 * power(2, notify_attempts), 3600)),
+           notify_attempts = notify_attempts + 1
      where id in (select id from relay.alerts
-                   where notified_at is null and resolved_at is null and notify_attempts < 5
+                   where notified_at is null and resolved_at is null and notify_attempts < ${MAX_TRIES}
+                     and notify_after <= now()
                    order by id limit 10 for update skip locked)
     returning id, message`;
 
@@ -66,11 +75,9 @@ async function notify(sql: Sql): Promise<void> {
         dispatcher: outbound,
       });
       if (!response.ok) throw new Error(`The alert webhook answered ${response.status}.`);
-      await sql`update relay.alerts set notify_error = null where id = ${alert.id}`;
+      await sql`update relay.alerts set notified_at = now(), notify_error = null where id = ${alert.id}`;
     } catch (error) {
-      await sql`
-        update relay.alerts set notified_at = null, notify_error = ${(error as Error).message}
-         where id = ${alert.id}`;
+      await sql`update relay.alerts set notify_error = ${(error as Error).message} where id = ${alert.id}`;
     }
   }
 }

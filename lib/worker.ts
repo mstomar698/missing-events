@@ -358,6 +358,8 @@ async function drain(sql: Sql, app: { id: string; timeout_ms: number }, deadline
 export async function runWorker(sql: Sql, { budgetMs = 50_000, alerts = false }: WorkOptions = {}) {
   const deadline = Date.now() + budgetMs;
   await reclaimExpired(sql);
+  // Before the sends as well as after, so a slow app cannot delay an alert.
+  if (alerts) await updateAlerts(sql);
 
   const apps = await sql<{ id: string; timeout_ms: number }[]>`
     select id, timeout_ms from relay.apps a
