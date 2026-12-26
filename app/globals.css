@@ -134,6 +134,11 @@ table.list td a { font-weight: 500; }
 
 details.more summary { font-weight: 400; font-size: 0.8125rem; }
 
+/* A first visit */
+.start { margin: 0.75rem 0 1.25rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--wash); }
+.start p { margin: 0; }
+.start .actions { margin-top: 0.7rem; align-items: center; }
+
 /* Filters as tabs */
 .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 1rem 0 0; border-bottom: 1px solid var(--line); }
 .tabs a { margin-bottom: -1px; padding: 0.45rem 0.7rem; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 500; text-decoration: none; }

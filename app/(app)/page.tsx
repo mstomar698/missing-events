@@ -14,7 +14,9 @@ export default async function Overview() {
   const failed = sum("failed");
   // Down apps are told apart: they are holding, not retrying each delivery.
   const retrying = apps.filter((a) => a.state === "up").reduce((total, a) => total + a.retrying, 0);
-  const title = headline({ alerts: alerts.length, down: apps.some((a) => a.state === "down"), retrying, waiting, nowhere });
+  const empty = recent.length === 0;
+  const down = apps.some((a) => a.state === "down");
+  const title = headline({ alerts: alerts.length, down, retrying, waiting, nowhere, empty });
 
   return (
     <>
@@ -46,6 +48,18 @@ export default async function Overview() {
       ))}
       {overdueSeconds > 60 && (
         <p className="error">Sending is behind: the oldest delivery was due {Math.round(overdueSeconds / 60)} min ago.</p>
+      )}
+      {empty && (
+        <div className="start">
+          <p>
+            To see how it works without connecting anything, send made-up events to two built-in apps, then make one of
+            them fail.
+          </p>
+          <p className="actions">
+            <Link className="button" href="/try">Try it</Link>
+            <Link href="/sources">Or connect a real service</Link>
+          </p>
+        </div>
       )}
       <p className="muted">
         {counts.accepted} events accepted in the last 24 hours
@@ -103,8 +117,8 @@ export default async function Overview() {
       )}
 
       <h2>Latest entries</h2>
-      {recent.length === 0 ? (
-        <p>Nothing has arrived yet. Point a service at a <Link href="/sources">source address</Link> to see it here.</p>
+      {empty ? (
+        <p>Events appear here as they arrive.</p>
       ) : (
         <>
           <Ledger events={recent} apps={apps} />
